@@ -340,7 +340,12 @@ func (p *CosmosProcess) trySettingClusterToCurrentAndKeepalive() *Error {
 	}
 
 	info := etcdInfoUpdate{info: infoBuf}
+	// The registration loop owns this watch generation. Shutdown clears
+	// the process fields, but concurrent calls to the captured cancel are safe.
+	p.mutex.RLock()
 	infoCh := p.cluster.etcdInfoCh
+	cancelWatch := p.cluster.etcdCancelWatch
+	p.mutex.RUnlock()
 	lease, keepAliveCh, err := p.etcdRegisterWithRetry(key, &info, infoCh)
 	if err != nil {
 		return err.AddStack(nil)
@@ -398,8 +403,8 @@ func (p *CosmosProcess) trySettingClusterToCurrentAndKeepalive() *Error {
 			if err := etcdDelete(p.cluster.etcdClient, key); err != nil {
 				p.etcdErrorHandler(err)
 			}
-			if cancel := p.cluster.etcdCancelWatch; cancel != nil {
-				cancel()
+			if cancelWatch != nil {
+				cancelWatch()
 			}
 			if orderly {
 				etcdRuntimeStates.Delete(p)
@@ -530,7 +535,9 @@ func (p *CosmosProcess) watchCluster(cli EtcdClient) *Error {
 	p.applyClusterSnapshot(getResp.Kvs, keyPrefix)
 
 	ctx, cancel := context.WithCancel(context.Background())
+	p.mutex.Lock()
 	p.cluster.etcdCancelWatch = cancel
+	p.mutex.Unlock()
 	runtime := p.etcdRuntime()
 	runtime.watchHealthy.Store(true)
 	go func() {

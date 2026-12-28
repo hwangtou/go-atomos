@@ -834,10 +834,10 @@ func (a *BaseAtomos) rejectOwnedMail(am *baseAtomosMail, err *Error) {
 		am.sendReply(nil, err)
 	case BaseAtomosMailAsync:
 		if am.asyncID != 0 {
+			// The message was accepted before ownership changed. Route
+			// the failure to its origin, which may own a remote callback.
 			if fromInternal, internalErr := asIDInternal(am.from); internalErr == nil {
-				if callback := fromInternal.asyncPop(am.asyncID); callback != nil {
-					callback(nil, err)
-				}
+				fromInternal.asyncCallback(a.impl, am.name, am.startupID, am.asyncID, nil, err)
 			}
 		}
 	case BaseAtomosMailTask:

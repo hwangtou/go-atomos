@@ -110,7 +110,13 @@ func TestStrictRemoteCallbackAndRetryID(t *testing.T) {
 		deliveries <- AsyncMessageID(to.(*testRunnableAtom).self)
 		return &ForTestGreetingO{}, nil
 	}
-	_, tb, err := pb.local.CosmosSpawnAtom(pb.local, ForTestAtomosName, "beta", &ForTestSpawnArg{})
+	entered, release := make(chan struct{}), make(chan struct{})
+	elem.elemImpl.AtomHandlers["Hold"] = func(ID, Atomos, proto.Message) (proto.Message, error) {
+		close(entered)
+		<-release
+		return nil, nil
+	}
+	target, tb, err := pb.local.CosmosSpawnAtom(pb.local, ForTestAtomosName, "beta", &ForTestSpawnArg{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,6 +152,35 @@ func TestStrictRemoteCallbackAndRetryID(t *testing.T) {
 		case <-time.After(2 * time.Second):
 			t.Fatalf("missing callback from %v, pending=%d", from, caller.(*AtomLocal).AsyncCallbackPending())
 		}
+	}
+
+	// Lose ownership between admission and execution. The error must
+	// travel back to the remote caller's registered callback exactly once.
+	lease, healthy := pb.lifecycle.currentLease()
+	defer pb.lifecycle.publishLease(lease, healthy)
+	done := make(chan error, 2)
+	func() {
+		defer close(release)
+		if err := target.AsyncMessagingByName(pb.local, "Hold", nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-entered:
+		case <-time.After(2 * time.Second):
+			t.Fatal("target did not enter blocking handler")
+		}
+		if err := remote.AsyncMessagingByName(caller, "Greeting", &ForTestGreetingI{}, func(_ proto.Message, err error) { done <- err }); err != nil {
+			t.Fatal(err)
+		}
+		pb.lifecycle.publishLease(0, false)
+	}()
+	select {
+	case failure := <-done:
+		if !errors.Is(failure, ErrOwnershipLost) || caller.(*AtomLocal).AsyncCallbackPending() != 0 {
+			t.Fatalf("callback after ownership loss = %v", failure)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("queued remote message lost its rejection callback")
 	}
 }
 
