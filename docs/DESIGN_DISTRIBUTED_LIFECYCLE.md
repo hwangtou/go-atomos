@@ -256,6 +256,12 @@ fence；每个 Atom 仍有独立 incarnation、operation 和 owner lookup。Atom
 shard owner watch 共用本地快照，普通消息不读取 etcd。跨节点接管同时使该
 shard 的旧 Atom 准入和旧 operation 写回失败。这里不宣称高规模性能优化完成。
 
+接管将 shard、Atom 和 operation 的变更合并在同一个事务中。同一节点在当前
+shard 代际内重启单个 Atom 时，先 Halt 再 Spawn。直接接管会返回
+`ErrStaleFence`，不会停止当前实例。持久化使用每个 Atom 的独立写入令牌，
+由 Atom record 的 `NextFence` 分配。即使 shard 路由 fence 不变，同名 Atom
+再次激活后也能保存数据，存储层仍须拒绝来自较早代际的写入。
+
 ### 6.8 已实现的提交后响应丢失恢复
 
 Spawn/Takeover 与 Halt 的 claim、completion 事务都按“提交可能成功而响应丢失”
@@ -310,7 +316,7 @@ lease/backoff 覆盖上述交错，并以 constructor/Halt 次数、持久化终
 | 阶段 | 内容 | 完成标准 |
 |---|---|---|
 | 0 ✅ | Stopping 禁止超时重生；统一 WaitKilled 屏障；主文档与回归测试 | 本地不变量成立，公开 API/wire 不变 |
-| 1 ✅ | proto 追加 operation/startup/incarnation/fence；只读 Lookup/OperationStatus；远程 Spawn 参数对齐 | 能识别并对账未知操作，旧错误码不变 |
+| 1 ✅ | proto 追加 operation/startup/incarnation/fence；只读 Lookup/OperationStatus；远程 Spawn 参数对齐 | 能识别并对账未知操作，错误码见当前 v3 注册表 |
 | 2 ✅ | per-Atom ownership；RPC fencing；失租 fail-closed | 跨节点并发 Spawn 单活，stale Kill 跨重启被拒绝 |
 | 3 ✅（受控生命周期） | 同 operation 恢复、结果保留和显式接管；普通异步透明重试/WAL 不在此范围 | 响应丢失后可按原 operation 对账，重复控制操作不重复执行 |
 | 4 ✅（per-Atom/per-Shard 与 Drain；高规模优化除外） | Drain 与 ownership 统一；稳定 shard ownership 和重平衡 | Drain 无准入绕过，重平衡有明确 CAS 屏障 |

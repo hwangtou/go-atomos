@@ -140,8 +140,8 @@ func CodeOf(err error) int64   // 取错误码，非 *Error 返回 ErrCodeUnknow
 
 ```go
 const (
-    ErrCodeOK                 int64 = 0
-    ErrCodeAtomNotExist       int64 = 1
+    OK                            int64 = 0
+    ErrCodeFrameworkInternalError int64 = 1001
     // ... 现有值全部显式写出，永不修改
 )
 ```
@@ -152,7 +152,7 @@ const (
 - 生成器同步改造：生成的 Element/Atom 接口返回值从 `*Error` 改为 `error`（v3 生成器与 v3 框架绑定发布）。
 - `*Error` 继续导出（用户需要构造业务错误），但 `NewError/NewErrorf` 返回 `*Error` 的签名保留。
 
-### 3.3 实施状态（v3.0-alpha2 已落地）
+### 3.3 历史实施状态（v3.0-alpha2，错误码以 §3.4 为准）
 
 - 错误码：`error_code.go` 全部 131 个常量已改为显式字面值（0–130），`error_code_snapshot_test.go` 以硬编码快照 + 唯一性校验冻结（CI 级别防改号）。
 - 旧 `ErrXxx` 常量全量改名 `ErrCodeXxx`（AST 级标识符重写，注释/字符串/注释掉的测试不受影响）。
@@ -324,11 +324,10 @@ Recovery 和 gRPC code。`error_code_snapshot_test.go` 校验名称、显式数�
 ## 10. 兼容承诺
 
 - v3 不保证源码兼容；提供本节各项迁移说明，并在 CHANGELOG 逐条列出。
-- **线协议兼容**：`atomos.proto` 字段编号冻结策略不变；v3 节点与 v2 节点跨版本调用的兼容矩阵在 rc 阶段验证（IDInfo/Error/args 的 wire 格式未变，预期互通，startup_id/instance_id 语义不变）。
-- **错误码例外**：§3.4 的不兼容分区重构废止旧错误码数值和基于旧码的混部兼容承诺；§10.1 第 2 条及引用旧码的后续结论仅作历史记录，不再适用于当前版本。
+- 已有 protobuf 字段编号和用途保持不变。§3.4 已重新分配错误码，当前版本不支持 v2/v3 混部。迁移步骤见 [升级指南](MIXED_CLUSTER_ERROR_CODE_MIGRATION.md)。
 - 生成代码：用户需用 v3 版 protoc-gen-go-atomos 重新生成业务代码。
 
-### 10.1 rc1 历史验证结果
+### 10.1 rc1 历史验证结果（早于错误码重新分区，当前版本不适用）
 
 对照基线分支 `preview/20261023`（即 v2 线）：
 
@@ -346,4 +345,4 @@ rc1 之后，v3 追加了 `CosmosArgs.wait_chain = 5`（`repeated string`）用�
 
 1. **append-only 合规**：仅在 `CosmosArgs` 尾部追加字段 5，已有字段 1-4 编号与语义未动；错误码零新增零改动。§10.1 第 2 条（错误码不变）继续成立。
 2. **§10.1 第 1 条按字面失效**：v2 线上无此字段，`atomos.proto` 不再与 `preview/20261023` 逐字节一致——这是有意的协议演进，冻结规则（不重编号、不改用途、尾部追加）仍被遵守。
-3. **跨版本行为**：v2 节点收到携带 `wait_chain` 的请求按 proto3 未知字段跳过，不回传链，跨节点环检测在混部链路上降级为超时兜底；v2 客户端调用 v3 服务端不带该字段，行为不变。全 v3 链路条目包含实例代际，且每个本地跳转都会追加调用方；接收端只有确认目标实例仍处于活动同步等待时才判定环，避免上游超时或 Atom 重生后的陈旧链误报。含本地跳转及返回中转节点的环由 `TestDeadlock_CrossNode*` 端到端覆盖，检测错误码复用 84（`ErrIDFirstSyncCallDeadlock`）。
+3. **跨版本行为**：v2 节点收到携带 `wait_chain` 的请求按 proto3 未知字段跳过，不回传链，跨节点环检测在混部链路上降级为超时兜底；v2 客户端调用 v3 服务端不带该字段，行为不变。全 v3 链路条目包含实例代际，且每个本地跳转都会追加调用方；接收端只有确认目标实例仍处于活动同步等待时才判定环，避免上游超时或 Atom 重生后的陈旧链误报。含本地跳转及返回中转节点的环由 `TestDeadlock_CrossNode*` 端到端覆盖，当前检测错误码为 4019（`ErrCodeIDFirstSyncCallDeadlock`）。

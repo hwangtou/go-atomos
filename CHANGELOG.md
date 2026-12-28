@@ -7,12 +7,10 @@ branch).
 
 ## v3.0.0 (unreleased)
 
-v3 is a source-incompatible redesign of the public API. Existing
-`atomos.proto` field numbers, the `Error` proto shape and all 131 error-code
-numeric values remain frozen and byte-compatible with v2. Secure cluster mode
-requires every node to run the authenticated protocol; see `docs/SECURITY.md`
-for certificate and mixed-version migration requirements. Full design
-rationale: `docs/DESIGN_V3_API.md`.
+v3 changes both the public API and the numeric meaning of framework errors.
+Existing protobuf field numbers keep their meaning. Plan a coordinated
+upgrade of callers and servers. See [the migration guide](docs/MIXED_CLUSTER_ERROR_CODE_MIGRATION.md)
+and [cluster security requirements](docs/SECURITY.md).
 
 ### Breaking changes & migration
 
@@ -40,12 +38,12 @@ Process entry & global state
 
 Error semantics
 
-- All 130 `Err*` error-code constants are renamed `ErrCode*`
-  (`ErrAtomNotExists` → `ErrCodeAtomNotExists`); values unchanged and now
-  written as explicit literals (frozen against accidental renumbering).
-- The `Err*` names are now **sentinel error variables**: match failures with
-  `errors.Is(err, atomos.ErrAtomNotExists)` or `atomos.CodeOf(err)` instead
-  of `err.Code == ...`.
+- Framework codes now use explicit `ErrCode*` constants grouped by domain.
+  For example, the internal framework error moved from 1 to
+  `ErrCodeFrameworkInternalError` (1001). Replace numeric comparisons,
+  update stored mappings and dashboards, and keep v2 and v3 data separate.
+- Match sentinels with `errors.Is(err, atomos.ErrAtomNotExists)` or compare
+  `atomos.CodeOf(err)` with the corresponding v3 constant.
 - Public APIs return `error` instead of `*atomos.Error` throughout (ID,
   CosmosNode, Element, spawners, handlers, scripts, task/messenger APIs).
   Success paths return a genuine untyped nil.
@@ -91,7 +89,7 @@ Cluster RPC & TLS
   from status details instead of reading the body of a failed call. A Sync
   response carrying both a partial reply and an error remains OK-status with a
   body error, because non-OK gRPC responses cannot deliver that reply.
-  Mixed-cluster behavior is documented in `docs/DESIGN_V3_API.md` §10.1.
+  See `docs/DESIGN_V3_API.md` §3.4 for the current error domains.
 - Mutual-TLS client certificates now load the **client** pair (previously
   every node presented the server certificate, making client auth
   meaningless). Half-written TLS material fails at startup with
@@ -135,7 +133,7 @@ Cluster RPC & TLS
   `CosmosRunnable.GetRouter()` read access.
 - Supervisor: first test suite; `CreateFileIfNotExist` no longer overwrites
   existing configs on re-init.
-- Error-code snapshot test locking all 131 numeric values; generator
+- Snapshot tests cover v3 error codes and their registry. The generator has a
   golden-file test (`go test ./protoc-gen-go-atomos/`, `-update` to
   refresh).
 - `ArgBaseAtomosAnyValue` reader; generated Messenger fields are keyed.
@@ -156,17 +154,15 @@ Cluster RPC & TLS
 
 ### Compatibility notes
 
-- **Wire protocol frozen**: `atomos.proto` fields 1–4 of `CosmosArgs` and all
-  existing message shapes are unchanged; v3 only appends (`wait_chain = 5`,
-  `ErrFrameworkInvalidID = 130`). v2 readers skip unknown appended fields.
-- **Error codes frozen**: all 130 v2 codes verified value-identical in v3
-  (cross-checked against the v2 branch).
-- **Mixed clusters**: v2→v3 calls are byte-compatible; v3→v2 call failures
-  surface to v2 clients as `ErrCosmosRemoteResponseInvalid` (precise remote
-  codes are masked by the status double-write — a known, documented
-  trade-off; the step-by-step audit guide for projects rolling v3 into a
-  v2 fleet lives in `docs/MIXED_CLUSTER_ERROR_CODE_MIGRATION.md`). Full
-  matrix in `docs/DESIGN_V3_API.md` §10.
+- Existing protobuf field numbers remain stable. The error-code snapshot
+  protects the v3 assignments. Mixing v2 and v3 nodes is unsupported.
+- A non-nil async return ends the call without a callback. After acceptance,
+  retry exhaustion and shutdown still notify the registered callback.
+  Read `atomos.AsyncMessageID(self)` in the handler to deduplicate deliveries.
+- A strict per-shard takeover requires a new shard generation. To restart
+  an atom on its current shard owner, halt it and then spawn it again.
+  Fenced stores receive a per-atom write token that can advance while the
+  shard's routing fence stays unchanged.
 - **Generated code**: business code must be regenerated with the v3
   `protoc-gen-go-atomos`; v2-generated code will not compile against v3.
 
