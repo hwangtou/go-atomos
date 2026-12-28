@@ -9,7 +9,7 @@ can stand alone or join an etcd-backed multi-node cluster.
 ## Features
 
 - **Actor runtime** — every actor owns a serial mailbox; sync/async messaging
-  with deadlock detection (local wait-graph + cross-node wait chains,
+  with deadlock detection (local waits and live cross-node probes,
   `ErrIDFirstSyncCallDeadlock`), timeouts, and panic recovery hooks. See
   [docs/DEADLOCK.md](docs/DEADLOCK.md).
 - **Code generation** — `protoc-gen-go-atomos` turns a `.proto` service into
@@ -40,6 +40,10 @@ can stand alone or join an etcd-backed multi-node cluster.
   the server is logged and disabled. Whenever that token is set, every endpoint
   (including `/healthz`) requires `Authorization: Bearer <token>`. Set
   `ATOMOS_DEBUG_TOKEN` for `atomosctl`.
+- **Runtime manager** — use `atomosctl watch` or the built-in browser console
+  (`atomosctl ui`) to monitor multiple nodes, inspect live waits and safely
+  edit actor-provided JSON views. See the
+  [two-node walkthrough](docs/RUNTIME_MANAGER.md).
 
 Requires Go 1.24+.
 
@@ -171,8 +175,8 @@ of processed IDs.
 
 - [docs/DESIGN_V3_API.md](docs/DESIGN_V3_API.md) — v3 API design and migration notes.
 - [Upgrading from v2 to v3](docs/MIXED_CLUSTER_ERROR_CODE_MIGRATION.md) — error codes changed. Upgrade dependent clients and servers together.
-- [docs/DEADLOCK.md](docs/DEADLOCK.md) — sync-call deadlock model, three-layer defenses (analyzer, wait-graph, cross-node chains), and runtime handling (`SetDeadlockHook`, `DumpStacks`).
-- [docs/DESIGN_BLOCKING_MITIGATION.md](docs/DESIGN_BLOCKING_MITIGATION.md) — planned follow-ups beyond the deadlock defenses: mailbox-depth/handler-duration metrics (B1), handler watchdog with atom rebuild (B2), hot-atom routing pools (B3).
+- [docs/DEADLOCK.md](docs/DEADLOCK.md) — sync-call deadlock model, ranks, mailbox continuations, live wait probes, watchdog, and runtime handling (`SetDeadlockHook`, `DumpStacks`).
+- [docs/DESIGN_BLOCKING_MITIGATION.md](docs/DESIGN_BLOCKING_MITIGATION.md) — design background and possible follow-ups, including actor rebuilds and routing pools.
 - [docs/DESIGN_DISTRIBUTED_LIFECYCLE.md](docs/DESIGN_DISTRIBUTED_LIFECYCLE.md) — distributed lifecycle audit, ownership/fencing model, Spawn/Halt recovery protocol, and staged optimization plan.
 - [docs/DESIGN_DRAIN_GRADUAL.md](docs/DESIGN_DRAIN_GRADUAL.md) — gradual drain design.
 - [docs/PROTO_GEN_IMPROVEMENTS.md](docs/PROTO_GEN_IMPROVEMENTS.md) — generator improvement backlog.

@@ -20,6 +20,14 @@ import (
 const usage = `usage: atomosctl <command> <debug-server-address>
 
 commands:
+  list     <nodes>  runtime inventory and active waits
+  watch    <nodes>  print a fresh report every two seconds
+  snapshot <nodes>  all runtime snapshots as JSON
+  ui       <nodes>  launch local browser console
+  inspect  <addr> <element> <atom|->
+  edit     <addr> <element> <atom|-> <revision> <json-file|->
+  <nodes> is a comma-separated list of trusted node URLs.
+  Use ATOMOS_DEBUG_TOKEN for reads and additionally ATOMOS_EDITOR_TOKEN for edits.
   schema   <addr>   element message schema (JSON)
   metrics  <addr>   Prometheus exposition text
   elements <addr>   element & atom inventory (HTML source)
@@ -34,6 +42,12 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 {
+		switch args[0] {
+		case "list", "watch", "snapshot", "ui", "inspect", "edit":
+			return managerCLI(args, stdout, stderr)
+		}
+	}
 	if len(args) != 2 {
 		return failUsage(stderr, "expected exactly two arguments")
 	}

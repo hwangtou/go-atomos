@@ -22,8 +22,20 @@ func main() {
 	// programmatically built config. Production apps usually keep the config
 	// in a YAML file and call plain atomos.Run(runnable) with --config.
 	workDir := filepath.Join(os.TempDir(), "atomos-hello_world")
-	atomos.Run(newRunnable(&mainScript{}),
-		atomos.WithWorkingPath(workDir, "hello", "hello_node", atomos.LogLevel_Debug, nil))
+	node := os.Getenv("HELLO_NODE")
+	if node == "" {
+		node = "hello_node"
+	} else {
+		workDir += "-" + filepath.Base(node)
+	}
+	r := newRunnable(&mainScript{})
+	var cfg map[string][]byte
+	if addr := os.Getenv("HELLO_DEBUG_ADDR"); addr != "" {
+		cfg = map[string][]byte{"_debug_server": []byte(addr), "_debug_server_token": []byte(os.Getenv("ATOMOS_DEBUG_TOKEN"))}
+		r.SetRuntimeEditor("hello-operator", os.Getenv("ATOMOS_EDITOR_TOKEN"))
+	}
+	atomos.Run(r,
+		atomos.WithWorkingPath(workDir, "hello", node, atomos.LogLevel_Debug, cfg))
 }
 
 // newRunnable assembles the application: main script plus the generated

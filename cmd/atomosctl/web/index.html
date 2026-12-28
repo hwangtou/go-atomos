@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Atomos · Runtime console</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <g stroke="currentColor" stroke-width="2" fill="none">
+            <ellipse cx="22" cy="22" rx="20" ry="8" />
+            <ellipse
+              cx="22"
+              cy="22"
+              rx="20"
+              ry="8"
+              transform="rotate(60 22 22)"
+            />
+            <ellipse
+              cx="22"
+              cy="22"
+              rx="20"
+              ry="8"
+              transform="rotate(-60 22 22)"
+            />
+          </g>
+          <circle cx="22" cy="22" r="3" fill="currentColor" /></svg
+        >Atomos
+      </div>
+      <span class="crumb">Runtime console</span>
+      <div class="spacer"></div>
+      <span id="live">Connecting</span><button id="pause">Pause</button
+      ><button id="refresh">Refresh</button>
+    </header>
+    <div id="notice" role="alert" hidden></div>
+    <div class="layout">
+      <aside>
+        <h3>Nodes</h3>
+        <div id="nodes"></div>
+        <div id="peers"></div>
+      </aside>
+      <main>
+        <div class="heading">
+          <div>
+            <h1 id="heading">All nodes</h1>
+            <div id="subtitle">Loading runtime inventory…</div>
+          </div>
+          <span id="time"></span>
+        </div>
+        <div class="stats" id="stats"></div>
+        <div class="panel">
+          <div class="tools">
+            <nav>
+              <button data-tab="Actors" class="selected">Actors</button
+              ><button data-tab="Nodes">Nodes</button
+              ><button data-tab="Waits">Active waits</button
+              ><button data-tab="Events">Events</button>
+            </nav>
+            <input
+              type="search"
+              id="search"
+              placeholder="Filter by name or state"
+              aria-label="Filter rows"
+            />
+          </div>
+          <div class="table">
+            <table>
+              <thead id="titles"></thead>
+              <tbody id="items"></tbody>
+            </table>
+          </div>
+          <div id="empty"></div>
+          <footer>
+            <span id="count"></span>
+            <div class="spacer"></div>
+            <button id="prev">Previous</button><button id="next">Next</button>
+          </footer>
+        </div>
+      </main>
+    </div>
+    <dialog id="detail">
+      <div class="heading">
+        <div>
+          <h3 id="scope"></h3>
+          <h2 id="actor"></h2>
+        </div>
+        <button id="close">Close</button>
+      </div>
+      <div id="facts"></div>
+      <div class="heading">
+        <h3>Application data</h3>
+        <button id="reload">Reload</button>
+      </div>
+      <textarea
+        spellcheck="false"
+        id="data"
+        aria-label="Application JSON"
+      ></textarea>
+      <p id="message" role="status"></p>
+      <div class="buttons">
+        <button id="save" class="primary" disabled>Review change</button>
+      </div>
+    </dialog>
+    <dialog id="confirm">
+      <h2>Apply live change?</h2>
+      <p id="target"></p>
+      <h3>Current snapshot</h3>
+      <pre id="old"></pre>
+      <h3>Proposed value</h3>
+      <pre id="fresh"></pre>
+      <div class="buttons">
+        <button id="back">Back</button
+        ><button id="apply" class="primary">Apply change</button>
+      </div>
+    </dialog>
+    <script src="/app.js"></script>
+  </body>
+</html>

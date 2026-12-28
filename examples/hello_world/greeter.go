@@ -42,8 +42,9 @@ func (e *greeterElement) Halt(from atomos.ID, cancelled []uint64) (save bool, da
 
 // greeterAtom implements the generated api.GreeterAtom interface.
 type greeterAtom struct {
-	self atomos.AtomSelfID
-	name string
+	greeting string
+	self     atomos.AtomSelfID
+	name     string
 }
 
 var _ api.GreeterAtom = (*greeterAtom)(nil)
@@ -54,6 +55,7 @@ func (a *greeterAtom) String() string { return "GreeterAtom:" + a.name }
 // caller-supplied spawn argument; data carries persisted state (nil here).
 func (a *greeterAtom) Spawn(self atomos.AtomSelfID, arg *api.HelloSpawnArg, data *api.HelloData, args ...atomos.ArgsForBaseAtomos) error {
 	a.self = self
+	a.greeting = "Hello"
 	a.name = arg.GetName()
 	self.Log().Info("Greeter atom spawned. name=(%s)", a.name)
 	return nil
@@ -62,7 +64,7 @@ func (a *greeterAtom) Spawn(self atomos.AtomSelfID, arg *api.HelloSpawnArg, data
 // SayHello is the atom message handler declared in hello.proto.
 func (a *greeterAtom) SayHello(from atomos.ID, in *api.HelloRequest) (*api.HelloReply, error) {
 	a.self.Log().Info("Atom %s received SayHello from %s", a.name, from)
-	return &api.HelloReply{Message: "Hello, " + in.GetName() + "!"}, nil
+	return &api.HelloReply{Message: a.greeting + ", " + in.GetName() + "!"}, nil
 }
 
 func (a *greeterAtom) Halt(from atomos.ID, cancelled []uint64) (save bool, data proto.Message) {
