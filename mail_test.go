@@ -1111,66 +1111,58 @@ func TestMailBox_StopIfNoMail(t *testing.T) {
 	allocMailDebug.Store(true)
 	clearAllocMailDebugMap()
 
-	letItRun := make(chan struct{})
+	allowDrain := make(chan struct{})
+	drained := make(chan struct{})
 	stopped := make(chan struct{})
 	h := &testMailboxHandler{
-		t:  t,
-		mb: nil,
-		recv: func(mail *mail) {
-			<-letItRun
+		t: t,
+		recv: func(m *mail) {
+			if m.data == 0 {
+				<-allowDrain
+				return
+			}
+			close(drained)
 		},
 		stop: func(killMail, remainMails *mail, num uint32) *Error {
-			<-stopped
+			close(stopped)
 			return nil
 		},
 	}
 	h.mb = newMailBox("testMailbox", h, newTestLoggingAtomos(t))
-	if err := h.mb.start(func() *Error {
-		return nil
-	}); err != nil {
-		t.Fatalf("TestMailbox_Smoke: Start failed. err=(%v)", err.AddStack(nil))
+	if err := h.mb.start(func() *Error { return nil }); err != nil {
+		t.Fatalf("Start failed: %v", err)
 	}
+	waitAllocMailDebugZero(t, time.Second)
 
-	// Wait loggingAtomos logs popped
-	for {
-		if num := getAllocMailDebugNum(); num != 0 {
-			t.Log("TestMailBox_StopIfNoMail: Waiting for mail logs to be popped. allocMailDebugNum=", num)
-			<-time.After(time.Millisecond)
-		} else {
-			break
-		}
+	// Hold the first handler so the second mail must still be queued.
+	for i := 0; i < 2; i++ {
+		m := allocMail()
+		initMail(m, defaultMailID, i)
+		h.mb.pushTail(m)
 	}
-
-	// Push a mail to mailbox
-	m := allocMail()
-	initMail(m, defaultMailID, nil)
-	h.mb.pushTail(m)
-	if killed := h.mb.stopIfNoMail(nil); killed {
-		t.Fatalf("TestMailBox_StopIfNoMail: StopIfNoMail returned killed=true but there is a mail.")
+	killed := h.mb.stopIfNoMail(nil)
+	close(allowDrain)
+	if killed {
+		t.Fatal("StopIfNoMail stopped a mailbox with queued mail")
 	}
-	letItRun <- struct{}{}
-	time.After(time.Millisecond)
-	if killed := h.mb.stopIfNoMail(nil); !killed {
-		t.Fatalf("TestMailBox_StopIfNoMail: StopIfNoMail returned killed=false but there is no mail.")
+	select {
+	case <-drained:
+	case <-time.After(time.Second):
+		t.Fatal("Mailbox did not drain")
 	}
-	stopped <- struct{}{}
-
-	// Wait a moment to ensure mailbox is stopped
-	time.After(time.Millisecond)
-	if h.mb.running {
-		t.Fatalf("TestMailBox_StopIfNoMail: Mailbox is still running after StopIfNoMail.")
+	if !h.mb.stopIfNoMail(nil) {
+		t.Fatal("StopIfNoMail did not stop an empty mailbox")
 	}
-
-	if h.mb.num != 0 {
-		t.Fatalf("TestMailBox_StopIfNoMail: Mailbox num is wrong after stopped. expect=(0) got=(%d)", h.mb.num)
+	select {
+	case <-stopped:
+	case <-time.After(time.Second):
+		t.Fatal("Mailbox stop hook did not run")
 	}
-	<-time.After(time.Millisecond)
-	if getAllocMailDebugNum() != 0 {
-		t.Fatalf("TestMailBox_StopIfNoMail: Mail allocation tracking failed after mailbox stopped.")
+	waitMailboxStopped(t, h.mb, time.Second)
+	if num := h.mb.getNum(); num != 0 {
+		t.Fatalf("Stopped mailbox has %d queued mails", num)
 	}
-	t.Log("TestMailBox_StopIfNoMail: StopIfNoMail cases passed.")
-
-	<-time.After(time.Millisecond)
+	waitAllocMailDebugZero(t, time.Second)
 }
 
 func TestMailBox_StartLoop(t *testing.T) {
