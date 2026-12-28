@@ -28,11 +28,8 @@ func (at *atomosTaskManager) AddToAtomosQueue(workerFn TaskFn, ext ...ArgsForTas
 // 添加任务到指定名称的串行任务队列，并返回一个取消函数。如果该队列不存在，则创建一个新的队列；当队列为空时，删除该队列。
 // Append task to a named serial task queue, and return a cancel function. If the queue does not exist, create a new one; when the queue is empty, delete the queue.
 func (at *atomosTaskManager) AddToSerialQueue(queueName string, workerFn TaskFnWithCallback, ext ...ArgsForTask) (cancel func(reason string) error) {
-	mailbox := at.getTaskSerialMailbox(queueName)
-	if mailbox == nil {
-		return at.addToAtomos(nil, nil, workerFn, ext...)
-	}
-	return at.addToAtomos(mailbox.mailbox, nil, workerFn, ext...)
+	helper := createTaskHelper(at, nil, nil, workerFn, ext)
+	return at.registerTask(helper, &queueName)
 }
 
 // AddToConcurrentQueue
@@ -58,7 +55,12 @@ func (at *atomosTaskManager) HasMarking(mark string) bool {
 }
 
 func (at *atomosTaskManager) addToAtomos(mailbox *mailBox, t TaskFn, tCb TaskFnWithCallback, ext ...ArgsForTask) (cancel func(reason string) error) {
-	helper := createTaskHelper(at, mailbox, t, tCb, ext)
+	return at.registerTask(createTaskHelper(at, mailbox, t, tCb, ext), nil)
+}
+
+// Select a named mailbox and register its task under the same lock used
+// for idle cleanup. Argument validation can run outside this lock.
+func (at *atomosTaskManager) registerTask(helper *taskHelper, serialName *string) func(string) error {
 	noopCancel := func(reason string) error { return nil }
 	if helper.hasErrors() {
 		helper.errorHelper(at, helper.getErrorReason())
@@ -66,6 +68,12 @@ func (at *atomosTaskManager) addToAtomos(mailbox *mailBox, t TaskFn, tCb TaskFnW
 	}
 
 	at.mutex.Lock()
+	if serialName != nil && at.atomos != nil {
+		if mb := at.getTaskSerialMailboxLocked(*serialName); mb != nil {
+			helper.mailbox = mb.mailbox
+		}
+	}
+	mailbox := helper.mailbox
 	if at.stopping || at.atomos == nil || mailbox == nil {
 		if mailbox != nil {
 			at.closeTaskMailboxIfIdleLocked(mailbox)
@@ -432,9 +440,13 @@ func (at *atomosTaskManager) genTaskIDLocked(schedule bool) (task *atomosTask) {
 }
 
 func (at *atomosTaskManager) getTaskSerialMailbox(queueName string) *taskMailbox {
-	queueName = at.atomos.id.Info() + "::" + queueName
 	at.mutex.Lock()
 	defer at.mutex.Unlock()
+	return at.getTaskSerialMailboxLocked(queueName)
+}
+
+func (at *atomosTaskManager) getTaskSerialMailboxLocked(queueName string) *taskMailbox {
+	queueName = at.atomos.id.Info() + "::" + queueName
 	if at.stopping {
 		return nil
 	}

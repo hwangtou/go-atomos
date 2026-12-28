@@ -260,20 +260,18 @@ func newBaseRemoteTestRemote(t *testing.T, service *baseRemoteTestService) (*Bas
 	return remote, process
 }
 
-func TestBaseRemotePushAsyncMessageTerminatesCallbackOnFailure(t *testing.T) {
+func TestBaseRemotePushAsyncMessageReturnsFailureWithoutCallback(t *testing.T) {
 	tests := []struct {
-		name        string
-		service     *baseRemoteTestService
-		wantCode    int64
-		callbackPan bool
+		name     string
+		service  *baseRemoteTestService
+		wantCode int64
 	}{
 		{
-			name: "body error with panicking callback",
+			name: "body error",
 			service: &baseRemoteTestService{rsp: &CosmosRemoteAsyncMessagingByNameRsp{
 				Error: NewError(ErrCodeCosmosRemoteResponseFailed, "body failure"),
 			}},
-			wantCode:    ErrCodeCosmosRemoteResponseFailed,
-			callbackPan: true,
+			wantCode: ErrCodeCosmosRemoteResponseFailed,
 		},
 		{
 			name: "status error with Atomos details",
@@ -294,25 +292,14 @@ func TestBaseRemotePushAsyncMessageTerminatesCallbackOnFailure(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			remote, process := newBaseRemoteTestRemote(t, tt.service)
 			callbackCalls := 0
-			var callbackErr error
 			returnedErr := remote.PushAsyncMessage(process.local, "message", nil, func(out proto.Message, err error) {
 				callbackCalls++
-				callbackErr = err
-				if out != nil {
-					t.Errorf("terminal callback reply = %v, want nil", out)
-				}
-				if tt.callbackPan {
-					panic("callback panic")
-				}
 			})
 			if CodeOf(returnedErr) != tt.wantCode {
 				t.Fatalf("PushAsyncMessage error = %v, want code %d", returnedErr, tt.wantCode)
 			}
-			if callbackCalls != 1 {
-				t.Fatalf("terminal callback calls = %d, want 1", callbackCalls)
-			}
-			if callbackErr != returnedErr {
-				t.Fatalf("callback error = %v, returned error = %v, want the same error", callbackErr, returnedErr)
+			if callbackCalls != 0 {
+				t.Fatalf("callback ran %d times despite a returned failure", callbackCalls)
 			}
 			if pending := process.local.atomos.AsyncCallbackPending(); pending != 0 {
 				t.Fatalf("pending callbacks = %d, want 0", pending)
@@ -547,11 +534,11 @@ func TestBaseRemoteAsyncMessageNotRetriedByDefault(t *testing.T) {
 	}
 	select {
 	case err := <-callback:
-		if CodeOf(err) != ErrCodeCosmosRemoteStatusUnavailable {
-			t.Fatalf("callback error = %v", err)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("ordinary async callback was not terminated")
+		t.Fatalf("unexpected callback after rejection: %v", err)
+	default:
+	}
+	if pending := process.local.atomos.AsyncCallbackPending(); pending != 0 {
+		t.Fatalf("pending callbacks = %d, want 0", pending)
 	}
 	if got := waitBaseRemoteAsyncRequests(t, service, 1); len(got) != 1 || got[0].MessageId != "" {
 		t.Fatalf("ordinary requests = %v", got)
@@ -572,5 +559,34 @@ func waitBaseRemoteAsyncRequests(t *testing.T, service *baseRemoteTestService, w
 			t.Fatalf("async requests = %d, want %d", len(requests), want)
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestFencedReturnRouteTracksCallerStartup(t *testing.T) {
+	old, p := newBaseRemoteTestRemote(t, &baseRemoteTestService{})
+	current, _ := newBaseRemoteTestRemote(t, &baseRemoteTestService{})
+	cosmos := current.cosmos
+	cosmos.current.version = "2"
+	cosmos.current.info = &CosmosNodeVersionInfo{StartupId: 222, State: ClusterNodeState_Started}
+	cosmos.version["2"] = cosmos.current
+	cosmos.lock = &CosmosNodeVersionLock{Current: 2}
+	previous := newCosmosRemoteVersion(p, &CosmosNodeVersionInfo{StartupId: 111, State: ClusterNodeState_Draining}, "1")
+	previous.client = old.cosmos.current.getClient()
+	cosmos.version["1"] = previous
+	elem := &ElementRemote{cosmos: cosmos}
+	info := &IDInfo{Type: IDType_Atom, Node: "target", StartupId: 111, Fence: 1, InstanceId: 7}
+	caller := newAtomRemoteInTargetProcess(elem, info, 111, 3).(*atomRemoteInTargetProcess)
+	if caller.remote.getPinnedConn() != previous.getClient() {
+		t.Fatal("return route did not pin the originating startup")
+	}
+	cosmos.etcdDeleteVersion("1")
+	if _, _, cancel, err := caller.remote.getCli(time.Second); CodeOf(err) != ErrCodeOwnershipLost {
+		if cancel != nil {
+			cancel()
+		}
+		t.Fatalf("stale callback route resolved after startup removal: %v", err)
+	}
+	if cosmos.clientForStartup(111) != nil || cosmos.clientForStartup(222) != cosmos.current.getClient() {
+		t.Fatal("deleting the old startup affected the replacement")
 	}
 }

@@ -95,6 +95,7 @@ type BaseAtomosWormhole interface {
 // BaseAtomos 基础Atomos
 // Base Atomos
 type BaseAtomos struct {
+	asyncMessageID string // scoped to the active mailbox handler
 	// 进程
 	process *CosmosProcess
 	// 实现和句柄信息
@@ -301,9 +302,6 @@ func (a *BaseAtomos) PushAsyncMessage(from ID, name string, in proto.Message, ca
 		return NewErrorf(ErrCodeFrameworkIncorrectUsage, "Atomos: from ID is nil.").AddStack(nil)
 	}
 	if fenceErr := a.process.lifecycle.authorize(a.id); fenceErr != nil {
-		if callback != nil {
-			callback(nil, fenceErr)
-		}
 		return fenceErr
 	}
 
@@ -337,6 +335,7 @@ func (a *BaseAtomos) PushAsyncMessage(from ID, name string, in proto.Message, ca
 
 	am := allocBaseAtomosMail()
 	initBaseAtomosMailAsync(am, from, name, startupID, asyncID, in)
+	am.messageID = helper.retryableID
 
 	var ok bool
 	if helper.appendToHead {
@@ -345,12 +344,10 @@ func (a *BaseAtomos) PushAsyncMessage(from ID, name string, in proto.Message, ca
 		ok = a.mailbox.pushTail(am.mail)
 	}
 	if !ok {
-		if asyncID != 0 {
-			fromInternal.asyncPop(asyncID)
-		}
 		releaseMail(am.mail)
-		return NewErrorf(ErrCodeAtomosIsNotRunning,
+		failure := NewErrorf(ErrCodeAtomosIsNotRunning,
 			"Atomos is not running. from=(%s),name=(%s),in=(%v)", from, name, in).AddStack(nil)
+		return rejectAsyncSend(fromInternal, asyncID, failure)
 	}
 	return nil
 }
@@ -375,11 +372,13 @@ func (a *BaseAtomos) PushKillMail(from ID, ext ...ArgsForBaseAtomos) (err error)
 		return NewErrorf(ErrCodeFrameworkIncorrectUsage, "Atomos: from ID is nil.").AddStack(nil)
 	}
 
+	var afterHalt func(*Error)
 	internal := false
 	killExt := make([]ArgsForBaseAtomos, 0, len(ext))
 	for _, arg := range ext {
 		if marker, ok := arg.(*argBaseAtomosLifecycle); ok {
 			internal = marker.internal
+			afterHalt = marker.afterHalt
 			continue
 		}
 		killExt = append(killExt, arg)
@@ -396,6 +395,7 @@ func (a *BaseAtomos) PushKillMail(from ID, ext ...ArgsForBaseAtomos) (err error)
 
 	_, am, m := allocBaseAtomosKillMail()
 	initAtomosKillMail(am, from)
+	am.afterHalt = afterHalt
 
 	var ok bool
 	if helper.appendToHead {
@@ -885,6 +885,8 @@ func (a *BaseAtomos) mailboxOnReceive(mail *mail) {
 			a.setBusy(am.name, am.arg)
 			defer a.setWaiting(am.name)
 
+			a.asyncMessageID = am.messageID
+			defer func() { a.asyncMessageID = "" }()
 			a.holder.onAsyncMessaging(am.from, am.name, am.startupID, am.asyncID, am.arg)
 		}
 	case BaseAtomosMailOnAsyncCallback:
@@ -975,6 +977,15 @@ func (a *BaseAtomos) mailboxOnStop(killMail, remainMail *mail, num uint32) (err 
 	}()
 	defer func() {
 		a.setHalted(err)
+	}()
+	// Complete strict ownership before publishing Halted, even when the
+	// caller has already timed out waiting for an in-progress stop.
+	defer func() {
+		for _, kill := range killMails {
+			if kill.afterHalt != nil {
+				kill.afterHalt(err)
+			}
+		}
 	}()
 
 	defer func() {

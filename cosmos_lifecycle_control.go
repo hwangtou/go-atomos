@@ -9,11 +9,13 @@ import (
 )
 
 type lifecycleSpawnClaim struct {
-	operation *AtomOperationRecord
-	owner     *AtomOwnershipRecord
-	result    *AtomControlResult
-	shard     *ShardOwnershipRecord
-	retain    bool
+	writeFence        uint64
+	previousOperation string
+	operation         *AtomOperationRecord
+	owner             *AtomOwnershipRecord
+	result            *AtomControlResult
+	shard             *ShardOwnershipRecord
+	retain            bool
 }
 
 func lifecycleOperationMatchesIdentity(operation *AtomOperationInfo, id *IDInfo) bool {
@@ -92,6 +94,7 @@ func (m *lifecycleManager) recoverSpawnClaim(operationID, fingerprint string, ki
 	if !healthy || owner.LeaseId != int64(leaseID) || id.Node != m.process.local.GetNodeName() || id.StartupId != m.process.startupID {
 		return nil, nil
 	}
+	writeFence := id.Fence
 	var shard *ShardOwnershipRecord
 	if m.perShard() {
 		var shardMod int64
@@ -100,13 +103,23 @@ func (m *lifecycleManager) recoverSpawnClaim(operationID, fingerprint string, ki
 			return nil, err
 		}
 		m.cacheShardPut(m.shardOwnerKey(id.ShardId), shard, shardMod)
+		// A spawning owner and its persistence generation were committed
+		// together. Never borrow a later activation's generation on retry.
+		record, recordMod, readErr := m.loadRecord(id.Element, id.Atom)
+		if readErr != nil {
+			return nil, readErr
+		}
+		if record == nil || recordMod != ownerMod || record.NextFence == 0 {
+			return nil, lifecycleError(operationID, ErrCodeOwnershipLost, "lifecycle: persistence generation changed")
+		}
+		writeFence = record.NextFence - 1
 	}
 	result := op.Result
 	if result == nil {
 		result = &AtomControlResult{OperationId: operationID, Id: id, Ownership: owner.Ownership, Operation: op.Operation}
 	}
 	m.cacheOwnerPut(m.ownerKey(id.Element, id.Atom), owner, ownerMod)
-	return &lifecycleSpawnClaim{operation: op, owner: owner, result: proto.Clone(result).(*AtomControlResult), shard: shard}, nil
+	return &lifecycleSpawnClaim{writeFence: writeFence, operation: op, owner: owner, result: proto.Clone(result).(*AtomControlResult), shard: shard}, nil
 }
 
 func (m *lifecycleManager) claimSpawn(ctx context.Context, operationID, fingerprint string, kind AtomOperationKind, element, atom string, previous *IDInfo, takeover bool) (*lifecycleSpawnClaim, *Error) {
@@ -132,11 +145,6 @@ func (m *lifecycleManager) claimSpawn(ctx context.Context, operationID, fingerpr
 	if !healthy {
 		return nil, lifecycleError(operationID, ErrCodeOwnershipNotReady, "lifecycle: cannot claim without a healthy process lease")
 	}
-	shard, err := m.ensureShardOwnership(ctx, element, atom, takeover)
-	if err != nil {
-		return nil, lifecycleError(operationID, CodeOf(err), "lifecycle: shard ownership: %s", err.Message)
-	}
-
 	for attempt := 0; attempt < 32; attempt++ {
 		record, recordMod, err := m.loadRecord(element, atom)
 		if err != nil {
@@ -154,9 +162,17 @@ func (m *lifecycleManager) claimSpawn(ctx context.Context, operationID, fingerpr
 			return nil, lifecycleError(operationID, code, "lifecycle: atom %s::%s is %s", element, atom, owner.Ownership.State)
 		}
 		if takeover {
-			if previous == nil || owner == nil || !lifecycleSameIdentity(previous, owner.Ownership) {
+			if previous == nil || owner == nil || !lifecycleSameIdentity(previous, owner.Ownership) ||
+				previous.Node != owner.Ownership.Id.Node || previous.InstanceId != owner.Ownership.Id.InstanceId || previous.ShardId != owner.Ownership.Id.ShardId {
 				return nil, lifecycleError(operationID, ErrCodeStaleFence, "lifecycle: takeover previous_id does not match current owner")
 			}
+		}
+		previousOperation := owner.GetOperationId()
+		var checks []clientv3.Cmp
+		var writes []EtcdOp
+		shard, err := m.prepareShardClaim(element, atom, leaseID, previous, &checks, &writes)
+		if err != nil {
+			return nil, lifecycleError(operationID, CodeOf(err), "lifecycle: shard ownership: %s", err.Message)
 		}
 		fence := uint64(1)
 		if shard != nil {
@@ -167,6 +183,9 @@ func (m *lifecycleManager) claimSpawn(ctx context.Context, operationID, fingerpr
 		incarnation, er := randomNonZeroUint64()
 		if er != nil {
 			return nil, lifecycleError(operationID, ErrCodeFrameworkInternalError, "lifecycle: random incarnation: %v", er)
+		}
+		if takeover && (fence <= previous.Fence || incarnation == previous.Incarnation) {
+			return nil, lifecycleError(operationID, ErrCodeStaleFence, "lifecycle: invalid takeover generation")
 		}
 		atomID := &IDInfo{
 			Type: IDType_Atom, Cosmos: m.process.local.runnable.config.Cosmos, Node: m.process.local.GetNodeName(),
@@ -181,9 +200,10 @@ func (m *lifecycleManager) claimSpawn(ctx context.Context, operationID, fingerpr
 		if record == nil {
 			record = &AtomLifecycleRecord{Element: element, Atom: atom}
 		}
-		if shard == nil {
-			record.NextFence = fence + 1
-		}
+		// The routing fence is shared for the life of a shard. Persistence
+		// needs a distinct, increasing token for every activation of this name.
+		writeFence := max(fence, record.NextFence)
+		record.NextFence = writeFence + 1
 		operation := &AtomOperationRecord{Operation: op, Result: &AtomControlResult{OperationId: operationID, Id: atomID, Ownership: ownership, Operation: op}}
 		recordBuf, err := lifecycleBytes(record)
 		if err != nil {
@@ -199,16 +219,17 @@ func (m *lifecycleManager) claimSpawn(ctx context.Context, operationID, fingerpr
 		}
 
 		recordKey, ownerKey, opKey := m.recordKey(element, atom), m.ownerKey(element, atom), m.operationKey(operationID)
-		txn := m.process.cluster.etcdClient.Txn(ctx).If(
+		checks = append(checks,
 			clientv3.Compare(clientv3.ModRevision(recordKey), "=", recordMod),
 			clientv3.Compare(clientv3.ModRevision(ownerKey), "=", ownerMod),
 			clientv3.Compare(clientv3.Version(opKey), "=", 0),
-		).Then(
+		)
+		writes = append(writes,
 			EtcdOpPut(recordKey, recordBuf, 0),
 			EtcdOpPut(ownerKey, ownerBuf, leaseID),
 			EtcdOpPut(opKey, opBuf, 0),
 		)
-		rsp, er := txn.Commit()
+		rsp, er := m.process.cluster.etcdClient.Txn(ctx).If(checks...).Then(writes...).Commit()
 		if er != nil {
 			claim, recoverErr := m.recoverSpawnClaim(operationID, fingerprint, kind)
 			if recoverErr != nil {
@@ -220,11 +241,15 @@ func (m *lifecycleManager) claimSpawn(ctx context.Context, operationID, fingerpr
 			if claim == nil {
 				return nil, lifecycleError(operationID, ErrCodeOperationOutcomeUnknown, "lifecycle: claim result is unknown: %v", er)
 			}
+			claim.previousOperation = previousOperation
 			return claim, nil
 		}
 		if rsp.Succeeded {
+			if shard != nil {
+				m.cacheShardPut(m.shardOwnerKey(shard.ShardId), shard, rsp.Header.Revision)
+			}
 			m.cacheOwnerPut(ownerKey, owner, rsp.Header.Revision)
-			return &lifecycleSpawnClaim{operation: operation, owner: owner, result: operation.Result, shard: shard}, nil
+			return &lifecycleSpawnClaim{writeFence: writeFence, previousOperation: previousOperation, operation: operation, owner: owner, result: operation.Result, shard: shard}, nil
 		}
 		if result, exists, err := m.existingOperation(operationID, fingerprint, kind); err != nil {
 			return nil, err
@@ -385,7 +410,7 @@ func (m *lifecycleManager) spawn(ctx context.Context, callerID ID, element, atom
 		claim.result = result
 		return nil
 	}
-	marker := &argBaseAtomosLifecycle{identity: claim.owner.Ownership.Id, beforeReady: beforeReady}
+	marker := &argBaseAtomosLifecycle{identity: claim.owner.Ownership.Id, writeFence: claim.writeFence, beforeReady: beforeReady}
 	spawnArgs := append(append([]ArgsForBaseAtomos{}, args...), marker)
 	atomID, _, spawnErr := elem.SpawnAtom(callerID, atom, arg, nil, spawnArgs...)
 	if spawnErr != nil {
@@ -442,27 +467,41 @@ func (m *lifecycleManager) executeHalt(callerID ID, id *IDInfo, operationID stri
 		return nil, err
 	}
 	atom, err := elem.getAtomFromRemote(id.Atom, id.InstanceId)
-	var businessErr *Error
 	if err != nil {
-		businessErr = err
-	} else {
-		if callerID == nil {
-			callerID = m.process.local
-		}
-		killArgs := append([]ArgsForBaseAtomos{}, args...)
-		waitKilled := false
-		for _, arg := range args {
-			if arg != nil && arg.getArgType() == ArgTypeBaseAtomosWaitKilled {
-				waitKilled = true
-			}
-		}
-		if !waitKilled {
-			killArgs = append(killArgs, ArgBaseAtomosWaitKilled())
-		}
-		killArgs = append(killArgs, &argBaseAtomosLifecycle{identity: id, internal: true})
-		businessErr = asError(atom.atomos.PushKillMail(callerID, killArgs...))
+		return m.finishHalt(operationID, claim, err, retain, false)
 	}
-	return m.finishHalt(operationID, claim, businessErr, retain)
+	if callerID == nil {
+		callerID = m.process.local
+	}
+	killArgs := append([]ArgsForBaseAtomos{}, args...)
+	if !createBaseAtomosHelper(BaseAtomosMailKill, args).waitKilled {
+		killArgs = append(killArgs, ArgBaseAtomosWaitKilled())
+	}
+	type completion struct {
+		result *AtomControlResult
+		err    *Error
+	}
+	done := make(chan completion, 1)
+	killArgs = append(killArgs, &argBaseAtomosLifecycle{
+		identity: id, internal: true,
+		afterHalt: func(stopErr *Error) {
+			result, finishErr := m.finishHalt(operationID, claim, cloneError(stopErr), retain, false)
+			done <- completion{result, finishErr}
+		},
+	})
+	killErr := asError(atom.atomos.PushKillMail(callerID, killArgs...))
+	select {
+	case finished := <-done:
+		return finished.result, finished.err
+	default:
+		// No reply yet. A handling timeout leaves completion to the mailbox.
+		if CodeOf(killErr) == ErrCodeAtomosPushTimeoutHandling {
+			return nil, killErr
+		}
+		// A rejected timeout removed the kill from the queue. Restore the
+		// running owner rather than deleting an atom that is still live.
+		return m.finishHalt(operationID, claim, killErr, retain, CodeOf(killErr) == ErrCodeAtomosPushTimeoutReject)
+	}
 }
 
 func (m *lifecycleManager) halt(ctx context.Context, callerID ID, id *IDInfo, operationID, fingerprint string, retain bool, args ...ArgsForBaseAtomos) (*AtomControlResult, *Error) {
@@ -471,6 +510,9 @@ func (m *lifecycleManager) halt(ctx context.Context, callerID ID, id *IDInfo, op
 	}
 	if id == nil {
 		return nil, NewError(ErrCodeCosmosRemoteRequestInvalid, "lifecycle: halt missing ID")
+	}
+	if helper := createBaseAtomosHelper(BaseAtomosMailKill, args); helper.hasErrors() {
+		return nil, helper.getError()
 	}
 	if operationID == "" {
 		var er error
@@ -525,6 +567,12 @@ func (m *lifecycleManager) halt(ctx context.Context, callerID ID, id *IDInfo, op
 		}
 		if owner == nil || !lifecycleSameIdentity(id, owner.Ownership) {
 			return &AtomControlResult{OperationId: operationID, Id: id, Error: lifecycleError(operationID, ErrCodeStaleFence, "lifecycle: halt stale identity")}, nil
+		}
+		if owner.Ownership.State == AtomLifecycleState_AtomLifecycleStateStopping && owner.OperationId != operationID {
+			return m.joinStoppingHalt(ctx, operationID, fingerprint, retain, owner)
+		}
+		if owner.Ownership.Id.InstanceId != id.InstanceId {
+			return nil, lifecycleError(operationID, ErrCodeAtomInstanceMismatch, "lifecycle: halt instance mismatch")
 		}
 		op := newOperationInfo(m.process.getClock().Now(), operationID, AtomOperationKind_AtomOperationKindHalt, fingerprint, id)
 		ownership := proto.Clone(owner.Ownership).(*AtomOwnershipInfo)
@@ -632,7 +680,7 @@ func (m *lifecycleManager) joinStoppingHalt(ctx context.Context, operationID, fi
 	return result, nil
 }
 
-func (m *lifecycleManager) finishHalt(operationID string, owner *AtomOwnershipRecord, businessErr *Error, retain bool) (*AtomControlResult, *Error) {
+func (m *lifecycleManager) finishHalt(operationID string, owner *AtomOwnershipRecord, businessErr *Error, retain, rejected bool) (*AtomControlResult, *Error) {
 	id := owner.Ownership.Id
 	op, opMod, err := m.loadOperation(operationID)
 	if err != nil {
@@ -656,7 +704,17 @@ func (m *lifecycleManager) finishHalt(operationID string, owner *AtomOwnershipRe
 	if guardErr != nil {
 		return nil, lifecycleError(operationID, CodeOf(guardErr), "lifecycle: halt shard guard: %s", guardErr.Message)
 	}
-	result := &AtomControlResult{OperationId: operationID, Id: id, Ownership: owner.Ownership, Operation: op.Operation, Error: businessErr}
+	ownerKey := m.ownerKey(id.Element, id.Atom)
+	ownerWrite := EtcdOpDelete(ownerKey)
+	if rejected {
+		currentOwner.Ownership.State = AtomLifecycleState_AtomLifecycleStateRunning
+		buf, encodeErr := lifecycleBytes(currentOwner)
+		if encodeErr != nil {
+			return nil, encodeErr
+		}
+		ownerWrite = EtcdOpPut(ownerKey, buf, leaseID)
+	}
+	result := &AtomControlResult{OperationId: operationID, Id: id, Ownership: currentOwner.Ownership, Operation: op.Operation, Error: businessErr}
 	op.Operation.State = AtomOperationState_AtomOperationStateSucceeded
 	op.Operation.Error = businessErr
 	op.Operation.FinishTime = timestamppb.New(m.process.getClock().Now())
@@ -694,7 +752,7 @@ func (m *lifecycleManager) finishHalt(operationID string, owner *AtomOwnershipRe
 		comparisons = append(comparisons, clientv3.Compare(clientv3.ModRevision(m.shardOwnerKey(id.ShardId)), "=", shardMod))
 	}
 	ctx, cancel := etcdContext()
-	rsp, er := m.process.cluster.etcdClient.Txn(ctx).If(comparisons...).Then(EtcdOpPut(m.operationKey(operationID), opBuf, 0), EtcdOpPut(m.recordKey(id.Element, id.Atom), recordBuf, 0), EtcdOpDelete(m.ownerKey(id.Element, id.Atom))).Commit()
+	rsp, er := m.process.cluster.etcdClient.Txn(ctx).If(comparisons...).Then(EtcdOpPut(m.operationKey(operationID), opBuf, 0), EtcdOpPut(m.recordKey(id.Element, id.Atom), recordBuf, 0), ownerWrite).Commit()
 	cancel()
 	if er != nil {
 		return m.persistedOperationResult(operationID, op.Operation.Fingerprint, op.Operation.Kind, id)
@@ -705,7 +763,11 @@ func (m *lifecycleManager) finishHalt(operationID string, owner *AtomOwnershipRe
 		}
 		return nil, lifecycleError(operationID, ErrCodeOwnershipLost, "lifecycle: halt completion CAS failed")
 	}
-	m.cacheOwnerDelete(m.ownerKey(id.Element, id.Atom), rsp.Header.Revision)
+	if rejected {
+		m.cacheOwnerPut(ownerKey, currentOwner, rsp.Header.Revision)
+	} else {
+		m.cacheOwnerDelete(ownerKey, rsp.Header.Revision)
+	}
 	return result, nil
 }
 
@@ -759,29 +821,8 @@ func (m *lifecycleManager) takeover(ctx context.Context, callerID ID, id, previo
 	}
 	unlock := m.lockOperation(operationID)
 	defer unlock()
-	previousOwner, _, err := m.loadOwner(id.Element, id.Atom)
-	if err != nil {
-		return nil, err
-	}
-	if previousOwner == nil || !lifecycleSameIdentity(previous, previousOwner.Ownership) {
-		return &AtomControlResult{OperationId: operationID, Id: previous, Error: lifecycleError(operationID, ErrCodeStaleFence, "lifecycle: takeover previous_id does not match current owner")}, nil
-	}
-	if previous.Node == m.process.local.GetNodeName() {
-		elem, localErr := m.process.local.getLocalElement(id.Element)
-		if localErr != nil {
-			return nil, localErr
-		}
-		oldAtom, localErr := elem.getAtomFromRemote(id.Atom, previous.InstanceId)
-		if localErr != nil {
-			return nil, localErr
-		}
-		if callerID == nil {
-			callerID = m.process.local
-		}
-		if haltErr := oldAtom.atomos.PushKillMail(callerID, ArgBaseAtomosWaitKilled(), &argBaseAtomosLifecycle{identity: previous, internal: true}); haltErr != nil {
-			return nil, asError(haltErr)
-		}
-	}
+	// claimSpawn resolves replays and conflicts before comparing previous
+	// and atomically reserves the new generation before any local shutdown.
 	claim, err := m.claimSpawn(ctx, operationID, fingerprint, AtomOperationKind_AtomOperationKindTakeover, id.Element, id.Atom, previous, true)
 	if err != nil {
 		return &AtomControlResult{OperationId: operationID, Error: err}, nil
@@ -790,11 +831,8 @@ func (m *lifecycleManager) takeover(ctx context.Context, callerID ID, id, previo
 		return claim.result, nil
 	}
 	claim.retain = retain
-	if previousOwner != nil && previousOwner.OperationId != "" {
-		m.supersedeOperation(previousOwner.OperationId, operationID)
-	}
-	if claim.owner.Ownership.Fence <= previous.Fence || claim.owner.Ownership.Incarnation == previous.Incarnation {
-		return nil, lifecycleError(operationID, ErrCodeFrameworkInternalError, "lifecycle: invalid takeover identity")
+	if claim.previousOperation != "" {
+		m.supersedeOperation(claim.previousOperation, operationID)
 	}
 	if callerID == nil {
 		callerID = m.process.local
@@ -803,6 +841,20 @@ func (m *lifecycleManager) takeover(ctx context.Context, callerID ID, id, previo
 	if localErr != nil {
 		localErr.OperationId = operationID
 		return m.finishSpawn(operationID, claim, localErr)
+	}
+	if previous.Node == m.process.local.GetNodeName() && previous.StartupId == m.process.startupID {
+		// Recovery may find that the previous mailbox has already stopped.
+		elem.lock.RLock()
+		old := elem.atoms[id.Atom]
+		elem.lock.RUnlock()
+		if old != nil && old.atomos.isNotHalt() {
+			if old.atomos.instanceID != previous.InstanceId {
+				return m.finishSpawn(operationID, claim, lifecycleError(operationID, ErrCodeAtomInstanceMismatch, "lifecycle: takeover instance changed"))
+			}
+			if haltErr := old.atomos.PushKillMail(callerID, ArgBaseAtomosWaitKilled(), &argBaseAtomosLifecycle{identity: previous, internal: true}); haltErr != nil {
+				return m.finishSpawn(operationID, claim, asError(haltErr))
+			}
+		}
 	}
 	beforeReady := func(actualID *IDInfo) *Error {
 		claim.owner.Ownership.Id.InstanceId = actualID.InstanceId
@@ -814,7 +866,7 @@ func (m *lifecycleManager) takeover(ctx context.Context, callerID ID, id, previo
 		}
 		return finishErr
 	}
-	marker := &argBaseAtomosLifecycle{identity: claim.owner.Ownership.Id, beforeReady: beforeReady}
+	marker := &argBaseAtomosLifecycle{identity: claim.owner.Ownership.Id, writeFence: claim.writeFence, beforeReady: beforeReady}
 	atom, _, spawnErr := elem.SpawnAtom(callerID, id.Atom, arg, nil, append(args, marker)...)
 	if spawnErr != nil {
 		businessErr := asError(spawnErr)

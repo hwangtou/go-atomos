@@ -13,6 +13,7 @@ import (
 // The implementations of a local Atom type.
 
 type AtomLocal struct {
+	writeFence uint64 // allocated per activation, independent of the shared shard fence
 	// 对目前ElementLocal实例的引用。
 	// 具体指向的ElementLocal对象对AtomLocal是只读的，因此对其所有的操作都需要加上读锁。
 	// 指向ElementLocal引用只可以在Atom加载和Cosmos被更新时改变。
@@ -189,6 +190,20 @@ func (a *AtomLocal) CosmosMain() CosmosNode {
 // KillSelf
 // Atom kill itself from inner
 func (a *AtomLocal) KillSelf() {
+	if manager := a.element.cosmosLocal.process.lifecycle; manager != nil {
+		// The lifecycle operation waits for the kill mail. Never block the
+		// mailbox goroutine that must process it.
+		go func() {
+			result, err := manager.halt(context.Background(), a, a.GetIDInfo(), "", "", false)
+			if err == nil {
+				err = result.GetError()
+			}
+			if err != nil {
+				a.Log().Error("Atom: KillSelf failed. err=(%v)", err)
+			}
+		}()
+		return
+	}
 	if err := a.atomos.PushKillMail(a); err != nil {
 		a.Log().Error("Atom: KillSelf failed. err=(%v)", asError(err).AddStack(a))
 		return
@@ -359,7 +374,7 @@ func (a *AtomLocal) onStopping(from ID, cancelled []uint64) (err *Error) {
 			a.atomos.GetIDInfo().Info(), a.element).AddStack(a)
 	}
 	if fenced, ok := atomPersistence.(FencedAtomAutoData); ok && a.atomos.id.Incarnation != 0 && a.atomos.id.Fence != 0 {
-		err = asError(fenced.SetAtomDataAtFence(a.atomos.id.Atom, data, a.atomos.id.Incarnation, a.atomos.id.Fence))
+		err = asError(fenced.SetAtomDataAtFence(a.atomos.id.Atom, data, a.atomos.id.Incarnation, max(a.writeFence, a.atomos.id.Fence)))
 	} else {
 		err = asError(atomPersistence.SetAtomData(a.atomos.id.Atom, data))
 	}

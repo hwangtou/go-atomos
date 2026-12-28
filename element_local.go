@@ -820,6 +820,8 @@ func (e *ElementLocal) elementAtomSpawnNewAtom(name string, op *atomSpawnOperati
 		atom.atomos.id.Incarnation = lifecycle.identity.Incarnation
 		atom.atomos.id.StartupId = lifecycle.identity.StartupId
 		atom.atomos.id.Fence = lifecycle.identity.Fence
+		atom.atomos.id.ShardId = lifecycle.identity.ShardId
+		atom.writeFence = lifecycle.writeFence
 	}
 
 	if err = atom.atomos.start(func() *Error {

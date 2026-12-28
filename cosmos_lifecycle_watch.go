@@ -147,13 +147,15 @@ func (m *lifecycleManager) watchOwners(ctx context.Context, revision int64) {
 			}
 			revision = updated + 1
 		}
-		watchCh := m.cli.Watch(clientv3.WithRequireLeader(ctx), m.ownerPrefix(), clientv3.WithPrefix(), clientv3.WithRev(revision))
+		watchCtx, cancelWatch := context.WithCancel(ctx)
+		watchCh := m.cli.Watch(clientv3.WithRequireLeader(watchCtx), m.ownerPrefix(), clientv3.WithPrefix(), clientv3.WithRev(revision))
 		probe := m.process.getClock().NewTicker(lifecycleWatchProbe)
 		reconnect := false
 		for !reconnect {
 			select {
 			case <-ctx.Done():
 				probe.Stop()
+				cancelWatch()
 				return
 			case <-probe.C():
 				if !m.probeOwnerWatch(ctx) {
@@ -207,6 +209,7 @@ func (m *lifecycleManager) watchOwners(ctx context.Context, revision int64) {
 			}
 		}
 		probe.Stop()
+		cancelWatch()
 		timer := m.process.getClock().NewTimer(lifecycleWatchReconnect)
 		select {
 		case <-ctx.Done():

@@ -263,20 +263,19 @@ func (a *BaseRemote) PushAsyncMessage(callerID ID, name string, in proto.Message
 	if p := a.rpcProcess(); p != nil {
 		defer p.observeRPC("AsyncMessaging", time.Now())
 	}
-	fail := func(failure error) error {
-		a.terminateAsyncMessageCallback(name, callback, failure)
-		return failure
-	}
 	helper := createBaseAtomosHelper(BaseAtomosMailAsync, ext)
 	if helper.hasErrors() {
-		return fail(helper.getError())
+		return helper.getError()
+	}
+	if callerID == nil {
+		return NewError(ErrCodeFrameworkIncorrectUsage, "BaseRemote: async caller is nil")
 	}
 	var arg *anypb.Any
 	if in != nil {
 		var er error
 		arg, er = anypb.New(in)
 		if er != nil {
-			return fail(NewErrorf(ErrCodeCosmosRemoteRequestInvalid, "BaseRemote: AsyncMessagingByName arg error. err=(%v)", er).AddStack(nil))
+			return NewErrorf(ErrCodeCosmosRemoteRequestInvalid, "BaseRemote: AsyncMessagingByName arg error. err=(%v)", er).AddStack(nil)
 		}
 	}
 	if helper.retryableID != "" {
@@ -292,7 +291,6 @@ func (a *BaseRemote) pushAsyncMessageOnce(callerID ID, name string, arg *anypb.A
 		var err *Error
 		callerInternal, err = asIDInternal(callerID)
 		if err != nil {
-			a.terminateAsyncMessageCallback(name, callback, err)
 			return err
 		}
 		startupID, asyncID = callerInternal.asyncSet(callback)
@@ -301,14 +299,24 @@ func (a *BaseRemote) pushAsyncMessageOnce(callerID ID, name string, arg *anypb.A
 		}
 	}
 	if err := a.sendAsyncMessage(callerID, name, arg, helper, messageID, startupID, asyncID); err != nil {
-		terminalCallback := callback
-		if callerInternal != nil && asyncID != 0 {
-			terminalCallback = callerInternal.asyncPop(asyncID)
-		}
-		a.terminateAsyncMessageCallback(name, terminalCallback, err)
-		return err
+		return rejectAsyncSend(callerInternal, asyncID, err)
 	}
 	return nil
+}
+
+// If a reply or shutdown already claimed the callback, that path owns
+// completion. Otherwise remove it and report the rejection only by return.
+func rejectAsyncSend(caller idInternal, asyncID uint64, err error) error {
+	// Incoming RPC references carry a remote callback ID. Only the
+	// originating process can remove its registration.
+	switch caller.(type) {
+	case *atomRemoteInTargetProcess, *elementRemoteInTargetProcess, *cosmosRemoteInTargetProcess:
+		return err
+	}
+	if asyncID != 0 && caller.asyncPop(asyncID) == nil {
+		return nil
+	}
+	return err
 }
 
 func (a *BaseRemote) pushRetryableAsyncMessage(callerID ID, name string, arg *anypb.Any, callback func(proto.Message, error), helper *baseAtomosHelper) error {
@@ -318,7 +326,6 @@ func (a *BaseRemote) pushRetryableAsyncMessage(callerID ID, name string, arg *an
 		var err *Error
 		callerInternal, err = asIDInternal(callerID)
 		if err != nil {
-			a.terminateAsyncMessageCallback(name, callback, err)
 			return err
 		}
 		startupID, asyncID = callerInternal.asyncSet(callback)
@@ -339,16 +346,14 @@ func (a *BaseRemote) pushRetryableAsyncMessage(callerID ID, name string, arg *an
 	process := a.rpcProcess()
 	if process == nil || process.retry == nil {
 		err := NewError(ErrCodeAsyncRetryUnavailable, "BaseRemote: async retry manager is unavailable").AddStack(nil)
-		terminate(err)
-		return err
+		return rejectAsyncSend(callerInternal, asyncID, err)
 	}
 	target := fmt.Sprintf("%s#%d/%d/%d", a.info.Info(), a.info.Incarnation, a.info.StartupId, a.info.Fence)
 	deliver := func(int) error {
 		return a.sendAsyncMessage(callerID, name, arg, helper, helper.retryableID, startupID, asyncID)
 	}
 	if err := process.retry.submit(target, helper.retryableID, deliver, terminate); err != nil {
-		terminate(err)
-		return err
+		return rejectAsyncSend(callerInternal, asyncID, err)
 	}
 	return nil
 }

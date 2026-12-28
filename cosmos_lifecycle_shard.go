@@ -1,7 +1,6 @@
 package atomos
 
 import (
-	"context"
 	"hash/fnv"
 	"strconv"
 
@@ -86,67 +85,58 @@ func (m *lifecycleManager) cachedShard(shardID uint32) *ShardOwnershipRecord {
 	return snapshot.record
 }
 
-func (m *lifecycleManager) ensureShardOwnership(ctx context.Context, element, atom string, takeover bool) (*ShardOwnershipRecord, *Error) {
+// Stage the shard transition in the same transaction as the atom and
+// operation. A losing contender must never fence the rest of the shard.
+func (m *lifecycleManager) prepareShardClaim(element, atom string, leaseID clientv3.LeaseID, previous *IDInfo, checks *[]clientv3.Cmp, writes *[]EtcdOp) (*ShardOwnershipRecord, *Error) {
 	if !m.perShard() {
 		return nil, nil
 	}
-	leaseID, healthy := m.currentLease()
-	if !healthy {
-		return nil, NewError(ErrCodeOwnershipNotReady, "lifecycle: cannot claim shard without a healthy process lease")
-	}
 	shardID := m.shardID(element, atom)
-	for attempt := 0; attempt < 32; attempt++ {
-		record, recordMod, err := m.loadShardRecord(shardID)
-		if err != nil {
-			return nil, err
-		}
-		owner, ownerMod, err := m.loadShardOwner(shardID)
-		if err != nil {
-			return nil, err
-		}
-		if owner != nil && owner.Node == m.process.local.GetNodeName() && owner.StartupId == m.process.startupID && owner.LeaseId == int64(leaseID) {
+	owner, ownerMod, err := m.loadShardOwner(shardID)
+	if err != nil {
+		return nil, err
+	}
+	ownerKey := m.shardOwnerKey(shardID)
+	*checks = append(*checks, clientv3.Compare(clientv3.ModRevision(ownerKey), "=", ownerMod))
+	if owner != nil {
+		if owner.Node == m.process.local.GetNodeName() && owner.StartupId == m.process.startupID && owner.LeaseId == int64(leaseID) {
+			// A same-owner takeover cannot raise the shared fence without
+			// invalidating unrelated atoms. Require an explicit halt/spawn.
+			if previous != nil && owner.Fence <= previous.Fence {
+				return nil, NewError(ErrCodeStaleFence, "lifecycle: already own this shard generation, halt and spawn instead")
+			}
+			m.cacheShardPut(ownerKey, owner, ownerMod)
 			return owner, nil
 		}
-		if owner != nil && !takeover {
+		if previous == nil {
 			return nil, NewErrorf(ErrCodeTakeoverRequired, "lifecycle: shard %d is owned by node %s", shardID, owner.Node)
 		}
-		fence := uint64(1)
-		if record != nil && record.NextFence > 0 {
-			fence = record.NextFence
-		}
-		if owner != nil && fence <= owner.Fence {
-			fence = owner.Fence + 1
-		}
-		if record == nil {
-			record = &ShardLifecycleRecord{ShardId: shardID}
-		}
-		record.NextFence = fence + 1
-		newOwner := &ShardOwnershipRecord{ShardId: shardID, Fence: fence, StartupId: m.process.startupID, Node: m.process.local.GetNodeName(), LeaseId: int64(leaseID)}
-		recordBuf, err := lifecycleBytes(record)
-		if err != nil {
-			return nil, err
-		}
-		ownerBuf, err := lifecycleBytes(newOwner)
-		if err != nil {
-			return nil, err
-		}
-		recordKey, ownerKey := m.shardRecordKey(shardID), m.shardOwnerKey(shardID)
-		rsp, er := m.process.cluster.etcdClient.Txn(ctx).If(
-			clientv3.Compare(clientv3.ModRevision(recordKey), "=", recordMod),
-			clientv3.Compare(clientv3.ModRevision(ownerKey), "=", ownerMod),
-		).Then(
-			EtcdOpPut(recordKey, recordBuf, 0),
-			EtcdOpPut(ownerKey, ownerBuf, leaseID),
-		).Commit()
-		if er != nil {
-			return nil, asError(er)
-		}
-		if rsp.Succeeded {
-			m.cacheShardPut(ownerKey, newOwner, rsp.Header.Revision)
-			return newOwner, nil
+		if previous.Fence != owner.Fence || previous.StartupId != owner.StartupId || previous.Node != owner.Node {
+			return nil, NewError(ErrCodeStaleFence, "lifecycle: shard ownership changed before takeover")
 		}
 	}
-	return nil, NewErrorf(ErrCodeOperationContended, "lifecycle: shard %d claim contention", shardID)
+	record, recordMod, err := m.loadShardRecord(shardID)
+	if err != nil {
+		return nil, err
+	}
+	if record == nil {
+		record = &ShardLifecycleRecord{ShardId: shardID}
+	}
+	fence := max(uint64(1), record.NextFence, owner.GetFence()+1)
+	record.NextFence = fence + 1
+	newOwner := &ShardOwnershipRecord{ShardId: shardID, Fence: fence, StartupId: m.process.startupID, Node: m.process.local.GetNodeName(), LeaseId: int64(leaseID)}
+	recordBuf, err := lifecycleBytes(record)
+	if err != nil {
+		return nil, err
+	}
+	ownerBuf, err := lifecycleBytes(newOwner)
+	if err != nil {
+		return nil, err
+	}
+	recordKey := m.shardRecordKey(shardID)
+	*checks = append(*checks, clientv3.Compare(clientv3.ModRevision(recordKey), "=", recordMod))
+	*writes = append(*writes, EtcdOpPut(recordKey, recordBuf, 0), EtcdOpPut(ownerKey, ownerBuf, leaseID))
+	return newOwner, nil
 }
 
 func (m *lifecycleManager) shardWriteGuard(id *IDInfo) (*ShardOwnershipRecord, int64, *Error) {

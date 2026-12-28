@@ -324,6 +324,32 @@ func (c *CosmosRemote) dispatchDeathWatch(ev NodeDeathEvent, callbacks []DeathWa
 	}
 }
 
+// Fenced callers must receive replies on the connection for their own
+// startup, even when a newer version has become current.
+func (c *CosmosRemote) clientForStartup(startupID uint64) *grpc.ClientConn {
+	c.mutex.RLock()
+	var selected *cosmosRemoteVersion
+	for _, v := range c.version {
+		if v.getInfo().GetStartupId() == startupID {
+			selected = v
+			break
+		}
+	}
+	c.mutex.RUnlock()
+	if selected == nil {
+		return nil
+	}
+	if selected.getClient() == nil {
+		selected.check()
+	}
+	c.mutex.RLock()
+	defer c.mutex.RUnlock()
+	if c.version[selected.version] != selected {
+		return nil
+	}
+	return selected.getClient()
+}
+
 func (c *CosmosRemote) getCurrentClient() *grpc.ClientConn {
 	c.mutex.RLock()
 	if !c.enable || c.current == nil {
@@ -506,6 +532,7 @@ type cosmosRemoteVersion struct {
 
 func newCosmosRemoteVersion(process *CosmosProcess, info *CosmosNodeVersionInfo, version string) *cosmosRemoteVersion {
 	c := &cosmosRemoteVersion{
+		version: version,
 		process: process,
 		info:    info,
 		avail:   false,

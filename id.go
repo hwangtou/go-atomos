@@ -52,6 +52,23 @@ type ID interface {
 	SendWormhole(callerID ID, wormhole BaseAtomosWormhole, ext ...ArgsForBaseAtomos) error
 }
 
+// AsyncMessageID returns the sender's retry ID during an asynchronous
+// handler on self's mailbox goroutine. It returns "" for ordinary messages
+// and outside that handler. Copy the ID before starting background work.
+func AsyncMessageID(self SelfID) string {
+	var a *BaseAtomos
+	switch s := self.(type) {
+	case *AtomLocal:
+		a = s.atomos
+	case *ElementLocal:
+		a = s.atomos
+	}
+	if a == nil || a.GetGoID() != getGoID() {
+		return ""
+	}
+	return a.asyncMessageID
+}
+
 // idInternal is the framework-internal extension of ID. Every ID produced by
 // the framework implements it; user-implemented IDs (mocks) never need to.
 // Kernel paths that need these methods assert via asIDInternal and fail

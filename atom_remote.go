@@ -57,9 +57,13 @@ type atomRemoteInTargetProcess struct {
 }
 
 func newAtomRemoteInTargetProcess(e *ElementRemote, info *IDInfo, startupID, asyncID uint64) ID {
+	var conn *grpc.ClientConn
+	if info != nil && info.Fence != 0 && info.StartupId != 0 {
+		conn = e.cosmos.clientForStartup(info.StartupId)
+	}
 	return &atomRemoteInTargetProcess{
 		AtomRemote: &AtomRemote{
-			remote:  newBaseRemote(e.cosmos, info),
+			remote:  newBaseRemoteWithPinnedConn(e.cosmos, info, conn),
 			element: e,
 		},
 		startupID: startupID,

@@ -115,7 +115,8 @@ func ArgBaseAtomosOperationID(operationID string) ArgsForBaseAtomos {
 // ArgBaseAtomosRetryable marks a remote asynchronous message as safe for
 // at-least-once retry. messageID must be non-empty and stable across every
 // retry of the same logical message. The handler must be idempotent or deduplicate
-// this ID. It does not make Spawn, Kill, or synchronous calls retryable.
+// this ID, available through AsyncMessageID(self) during delivery.
+// It does not make Spawn, Kill, or synchronous calls retryable.
 func ArgBaseAtomosRetryable(messageID string) ArgsForBaseAtomos {
 	return argBaseAtomosRetryable{messageID: messageID}
 }

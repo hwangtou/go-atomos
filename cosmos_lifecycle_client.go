@@ -161,7 +161,13 @@ func (e *ElementRemote) lookupControlled(name string) (*CosmosRemoteLookupAtomRs
 }
 
 func (e *ElementRemote) haltControlled(callerID ID, id *IDInfo, args ...ArgsForBaseAtomos) *Error {
-	operationID := lifecycleOperationArg(args)
+	// Validate before encoding. Duplicate options collapse to a single
+	// protobuf field and cannot be detected by the receiver.
+	helper := createBaseAtomosHelper(BaseAtomosMailKill, args)
+	if helper.hasErrors() {
+		return helper.getError()
+	}
+	operationID := helper.operationID
 	if operationID == "" {
 		var err error
 		operationID, err = NewOperationID()
@@ -177,7 +183,7 @@ func (e *ElementRemote) haltControlled(callerID ID, id *IDInfo, args ...ArgsForB
 	rsp, rpcErr := cli.HaltAtomControlled(ctx, &CosmosRemoteHaltAtomControlledReq{
 		CallerId: callerID.GetIDInfo(), Id: id, OperationId: operationID,
 		Fingerprint: lifecycleFingerprint(AtomOperationKind_AtomOperationKindHalt, id.Element, id.Atom, nil, id),
-		CosmosArgs:  helperRemoteArgs(args),
+		CosmosArgs:  helper.getRemoteArg(),
 	})
 	if rpcErr != nil {
 		return lifecycleTransportError(operationID, rpcErr)

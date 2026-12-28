@@ -219,6 +219,7 @@ func (c *CosmosLocal) ElementBroadcast(callerID ID, key, contentType string, con
 	if ierr != nil {
 		return ierr.AddStack(c)
 	}
+	var firstErr error
 	for _, elem := range elems {
 		if elem.elemImpl == nil {
 			continue
@@ -234,11 +235,14 @@ func (c *CosmosLocal) ElementBroadcast(callerID ID, key, contentType string, con
 			if err != nil {
 				c.Log().Error("Cosmos: ElementBroadcast error. err=(%v)", err)
 			}
-		}, nil); err != nil {
+		}); err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
 			c.Log().Error("Cosmos: ElementBroadcast error. err=(%v)", err)
 		}
 	}
-	return nil
+	return firstErr
 }
 
 // Main as an Atomos

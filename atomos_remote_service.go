@@ -396,6 +396,12 @@ func (a *atomosRemoteService) asyncMessagingByName(ctx context.Context, req *Cos
 	}
 	// Caller id.
 	callerID := a.getRemoteInTargetProcessIDFromIDInfo(req.CallerId, req.StartupId, req.AsyncId)
+	if caller, ok := callerID.(*atomRemoteInTargetProcess); ok && req.AsyncId != 0 && req.CallerId.Fence != 0 {
+		if req.StartupId != req.CallerId.StartupId || caller.remote.validPinnedConn() == nil {
+			rsp.Error = NewError(ErrCodeOwnershipLost, "AsyncMessagingByName: caller startup is unavailable")
+			return rsp, nil
+		}
+	}
 	if callerID == nil || reflect.ValueOf(callerID).IsNil() {
 		rsp.Error = NewErrorf(ErrCodeCosmosRemoteRequestInvalid, "CosmosRemote: SpawnAtom invalid callerID. callerID=(%v)", req.CallerId).AddStack(nil)
 		return rsp, nil
@@ -443,7 +449,11 @@ func (a *atomosRemoteService) asyncMessagingByName(ctx context.Context, req *Cos
 	}
 
 	//a.process.logging.PushLogging(callerID.GetIDInfo(), LogLevel_Debug, fmt.Sprintf("Async Step 2: (%s)=>(%s) startupID=(%d) asyncID=(%d) message=(%s) args=(%v)", callerID, id, req.StartupId, req.AsyncId, req.Message, in))
-	if err := id.AsyncMessagingByName(callerID, req.Message, in, callback, createExtForCosmosArgs(req.CosmosArgs)...); err != nil {
+	ext := createExtForCosmosArgs(req.CosmosArgs)
+	if req.MessageId != "" {
+		ext = append(ext, ArgBaseAtomosRetryable(req.MessageId))
+	}
+	if err := id.AsyncMessagingByName(callerID, req.Message, in, callback, ext...); err != nil {
 		rsp.Error = asError(err).AddStack(a.process.local)
 		return rsp, nil
 	}

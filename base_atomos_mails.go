@@ -91,6 +91,8 @@ type baseAtomosMail struct {
 
 	startupID uint64
 	asyncID   uint64
+	messageID string
+	afterHalt func(*Error)
 
 	// waitChain is the cross-node wait chain active for this sync mail (nil
 	// for locally-originated calls with no ambient chain). While the mailbox

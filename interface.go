@@ -98,7 +98,8 @@ type AtomAutoData interface {
 // FencedAtomAutoData is an optional AtomAutoData extension for storage that
 // accepts writes only from the newest atom ownership generation. Implementations
 // must atomically reject a fence lower than or equal to the fence already stored
-// for the same Atom; returning success without that check does not provide fencing.
+// for the same Atom. In per-shard mode this storage token advances for each
+// activation, independently of the routing fence shared by the shard.
 type FencedAtomAutoData interface {
 	SetAtomDataAtFence(name string, data proto.Message, incarnation, fence uint64) error
 }

@@ -146,6 +146,8 @@ func (argBaseAtomosRetryable) getArgType() ArgType { return ArgTypeBaseAtomosRet
 func (argBaseAtomosRetryable) argForBaseAtomos()   {}
 
 type argBaseAtomosLifecycle struct {
+	afterHalt   func(*Error)
+	writeFence  uint64
 	identity    *IDInfo
 	beforeReady func(*IDInfo) *Error
 	internal    bool
