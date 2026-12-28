@@ -1,9 +1,16 @@
+// want package:"atomos synchronous dependencies"
 // Package deadlock contains BAD cases the sync-deadlock analyzer must flag.
 //
 // The stubs mirror the shapes protoc-gen-go-atomos emits: handler interfaces
 // named <Svc>Atom/<Svc>Element embedding an Atomos interface, and typed ID
 // clients named <Svc>AtomID/<Svc>ElementID.
 package deadlock
+
+import "sync"
+
+type future struct{}
+
+func (future) Await() {}
 
 // -- Framework stubs. --
 
@@ -100,11 +107,17 @@ func (a *atomFoo) Greeting(from ID, in any) (any, error) {
 //	Foo.Ping → Bar.Pong → Foo.Ping        (typed client cycle)
 //	Foo.Ping → Greeter.Spawn → Foo.Ping   (generated Spawn factory cycle)
 func (a *atomFoo) Ping(from ID, in any) (any, error) {
+	var done chan struct{}
+	<-done           // want "blocking channel receive"
+	future{}.Await() // want "blocking Await"
+	var lock sync.Mutex
+	lock.Lock()
+	defer lock.Unlock()
 	bar, _ := GetBarAtomID(a.self.Cosmos(), "bar")
-	if _, e := bar.Pong(a.self, in); e != nil { // want `potential sync deadlock cycle: handler Bar.Atom.Pong`
+	if _, e := bar.Pong(a.self, in); e != nil { // want `potential sync deadlock cycle: handler Bar.Atom.Pong` "blocking actor call while a mutex may be held"
 		return nil, e
 	}
-	_, e := SpawnGreeterAtom(a.self, a.self.Cosmos(), "g", nil)
+	_, e := SpawnGreeterAtom(a.self, a.self.Cosmos(), "g", nil) // want "blocking actor call while a mutex may be held"
 	return nil, e
 }
 

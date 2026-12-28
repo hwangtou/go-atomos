@@ -1,3 +1,4 @@
+// want package:"atomos synchronous dependencies"
 // Package ok contains GOOD cases the sync-deadlock analyzer must NOT flag.
 //
 // The stubs mirror the shapes protoc-gen-go-atomos emits: handler interfaces
@@ -105,7 +106,10 @@ func (a *atomFoo) Greeting(from ID, in any) (any, error) {
 func (a *atomFoo) Ping(from ID, in any) (any, error) {
 	// Merely resolving self, then using async or go, is not a self-deadlock.
 	foo, _ := GetFooAtomID(a.self.Cosmos(), a.self.GetIDInfo().Atom)
-	_ = foo.AsyncGreeting(a.self, in, func(any, error) {})
+	_ = foo.AsyncGreeting(a.self, in, func(any, error) {
+		other, _ := GetFooAtomID(a.self.Cosmos(), "other")
+		_, _ = other.Greeting(a.self, in)
+	})
 	go func() {
 		_, _ = foo.Ping(a.self, in)
 	}()

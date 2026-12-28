@@ -7,5 +7,5 @@ import (
 )
 
 func TestAnalyzer(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), Analyzer, "deadlock", "ok")
+	analysistest.Run(t, analysistest.TestData(), Analyzer, "deadlock", "ok", "app")
 }

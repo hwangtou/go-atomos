@@ -27,12 +27,11 @@
 // false edges. Calls lexically inside a `go` statement are ignored: they run on
 // another goroutine and do not block the mailbox.
 //
-// Scope limits: handler bodies in OTHER packages are not analyzed (an edge
-// leaving this package has no returning edges here, so cross-package cycles
-// are one-sided and go unreported); calls with runtime-computed message names
+// Scope limits: the main package can combine imported handler summaries.
+// Calls with runtime-computed message names
 // are skipped; self-call detection still relies on the documented
 // self.GetIDInfo().Atom resolution pattern. The runtime wait-graph
-// (cosmos_process.go detectDeadlockAndWait) remains the authoritative
+// (wait_manager.go beginDependency) remains the authoritative
 // mechanism for everything static analysis cannot see.
 //
 // Only non-test, non-generated files are checked.
@@ -55,13 +54,13 @@ sync-calls its own Atom (resolved via GetXxxAtomID(cosmos, self.GetIDInfo().Atom
 followed by a sync call on that ID), the mailbox goroutine blocks forever
 waiting for a reply it can never process. This analyzer flags that self-call
 pattern, plus cycles in the typed sync-call graph between handlers
-(A.Svc.M → B.Svc.N → A.Svc.M), at compile time. Cross-package cycles are
-one-sided and not reported; the runtime wait-graph handles those.`
+(A.Svc.M → B.Svc.N → A.Svc.M), at compile time. Application entry points combine dependency summaries from imported packages.`
 
 var Analyzer = &analysis.Analyzer{
-	Name: "syncdeadlock",
-	Doc:  doc,
-	Run:  run,
+	Name:      "syncdeadlock",
+	FactTypes: []analysis.Fact{new(dependencyFact)},
+	Doc:       doc,
+	Run:       run,
 }
 
 // serviceMethod identifies one sync handler. Element and Atom handlers remain
@@ -114,6 +113,7 @@ func run(pass *analysis.Pass) (any, error) {
 		}
 	}
 	if len(methodDecls) == 0 {
+		importedCycles(pass, nil)
 		return nil, nil
 	}
 
@@ -147,6 +147,7 @@ func run(pass *analysis.Pass) (any, error) {
 		}
 	}
 	if len(handlers) == 0 {
+		importedCycles(pass, nil)
 		return nil, nil
 	}
 
@@ -160,9 +161,12 @@ func run(pass *analysis.Pass) (any, error) {
 	}
 	for _, h := range handlers {
 		analyzeSelfCall(pass, h, knownHandlers)
+		blockingCalls(pass, h)
 		collectSyncCallEdges(pass, h, syncCallEdges)
 	}
 
+	importedCycles(pass, syncCallEdges)
+	publishEdges(pass, syncCallEdges)
 	// Pass 2: cycle detection on the handler sync-call graph.
 	// A cycle A→B→A (or A→B→C→A) means the handlers mutually sync-call each
 	// other — a potential deadlock. Cycles are collected first, then reported
@@ -360,7 +364,7 @@ func implementsHandler(t *types.Named, iface *types.Interface) bool {
 // receiverTypeName extracts the base type name of a method receiver
 // ("atom" for `func (t *atom) M(...)`). Empty for non-identifier receivers.
 func receiverTypeName(fn *ast.FuncDecl) string {
-	if len(fn.Recv.List) == 0 || len(fn.Recv.List[0].Names) == 0 {
+	if len(fn.Recv.List) == 0 {
 		return ""
 	}
 	// 解包指针/泛型实例化等形式,只取基础标识符。
@@ -398,10 +402,19 @@ func collectSyncCallEdges(pass *analysis.Pass, h handlerDecl, edges map[serviceM
 			edges[h.node][to] = callEdge{pos: pos}
 		}
 	}
+	// A callback (including Then's resume function) can be a separate turn.
+	// Immediately invoked literals still run as part of the handler.
+	immediate := make(map[*ast.FuncLit]bool)
 	ast.Inspect(h.fn.Body, func(n ast.Node) bool {
-		switch n.(type) {
+		switch v := n.(type) {
 		case *ast.GoStmt:
-			return false // runs on another goroutine; cannot deadlock this mailbox
+			return false
+		case *ast.FuncLit:
+			return immediate[v]
+		case *ast.CallExpr:
+			if fn, ok := ast.Unparen(v.Fun).(*ast.FuncLit); ok {
+				immediate[fn] = true
+			}
 		}
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
