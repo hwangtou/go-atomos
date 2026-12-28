@@ -441,7 +441,7 @@ func genImplement(file *protogen.File, g *protogen.GeneratedFile, service *proto
 		g.P("dataT, _ := data.(*", g.QualifiedGoIdent(spawn.Output.GoIdent), ")")
 		g.P("e, ok := a.(", elementElementName, ")")
 		g.P("if !ok { return ", atomosPackage.Ident("NewErrorf"), "(", atomosPackage.Ident("ErrCodeElementNotImplemented"), ", \"Element not implemented, type=(%T)\", a) }")
-		g.P("return e.Spawn(s, dataT)")
+		g.P("return e.Spawn(s, dataT, args...)")
 		g.P("}")
 	} else {
 		g.P("elem.ElementSpawner = func(s ", atomosPackage.Ident("ElementSelfID"), ", a ", atomosPackage.Ident("Atomos"), ", data ", protobufPackage.Ident("Message"), ", args ...", atomosPackage.Ident("ArgsForBaseAtomos"), ") error {")
@@ -456,7 +456,7 @@ func genImplement(file *protogen.File, g *protogen.GeneratedFile, service *proto
 		g.P("argT, _ := arg.(*", g.QualifiedGoIdent(spawn.Input.GoIdent), "); dataT, _ := data.(*", g.QualifiedGoIdent(spawn.Output.GoIdent), ")")
 		g.P("atom, ok := a.(", elementAtomName, ")")
 		g.P("if !ok { return ", atomosPackage.Ident("NewErrorf"), "(", atomosPackage.Ident("ErrCodeAtomNotImplemented"), ", \"Atom not implemented, type=(%T)\", a) }")
-		g.P("return atom.Spawn(s, argT, dataT)")
+		g.P("return atom.Spawn(s, argT, dataT, args...)")
 		g.P("}")
 	}
 

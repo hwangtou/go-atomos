@@ -139,7 +139,7 @@ func GetForTestAtomosInterface(dev ElementDeveloper) *ElementInterface {
 		if !ok {
 			return NewErrorf(ErrCodeElementNotImplemented, "Element not implemented, type=(%T)", a)
 		}
-		return e.Spawn(s, dataT)
+		return e.Spawn(s, dataT, args...)
 	}
 	elem.AtomSpawner = func(s AtomSelfID, a Atomos, arg, data proto.Message, args ...ArgsForBaseAtomos) error {
 		argT, _ := arg.(*ForTestSpawnArg)
@@ -148,7 +148,7 @@ func GetForTestAtomosInterface(dev ElementDeveloper) *ElementInterface {
 		if !ok {
 			return NewErrorf(ErrCodeAtomNotImplemented, "Atom not implemented, type=(%T)", a)
 		}
-		return atom.Spawn(s, argT, dataT)
+		return atom.Spawn(s, argT, dataT, args...)
 	}
 	elem.ElementDecoders = map[string]*IOMessageDecoder{
 		"ElementSayHello": forTestAtomosElementMessengerValue.ElementSayHello().Decoder(&ForTestHelloI{}, &ForTestHelloO{}),

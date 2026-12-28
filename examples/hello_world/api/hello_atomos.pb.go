@@ -117,7 +117,7 @@ func GetGreeterInterface(dev go_atomos.ElementDeveloper) *go_atomos.ElementInter
 		if !ok {
 			return go_atomos.NewErrorf(go_atomos.ErrCodeElementNotImplemented, "Element not implemented, type=(%T)", a)
 		}
-		return e.Spawn(s, dataT)
+		return e.Spawn(s, dataT, args...)
 	}
 	elem.AtomSpawner = func(s go_atomos.AtomSelfID, a go_atomos.Atomos, arg, data proto.Message, args ...go_atomos.ArgsForBaseAtomos) error {
 		argT, _ := arg.(*HelloSpawnArg)
@@ -126,7 +126,7 @@ func GetGreeterInterface(dev go_atomos.ElementDeveloper) *go_atomos.ElementInter
 		if !ok {
 			return go_atomos.NewErrorf(go_atomos.ErrCodeAtomNotImplemented, "Atom not implemented, type=(%T)", a)
 		}
-		return atom.Spawn(s, argT, dataT)
+		return atom.Spawn(s, argT, dataT, args...)
 	}
 	elem.ElementDecoders = map[string]*go_atomos.IOMessageDecoder{}
 	elem.AtomDecoders = map[string]*go_atomos.IOMessageDecoder{
