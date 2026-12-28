@@ -7,12 +7,17 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"weak"
 
 	"google.golang.org/protobuf/proto"
 )
 
 var errCauseTestSentinel = errors.New("cause test: business failure")
+
+func TestErrorsIsDistinctSentinels(t *testing.T) {
+	if errors.Is(ErrAtomNotExists, ErrAtomAlreadyExists) {
+		t.Fatal("distinct error codes matched")
+	}
+}
 
 func TestAsError_PreservesCause(t *testing.T) {
 	cause := fmt.Errorf("load config: %w", errCauseTestSentinel)
@@ -154,7 +159,7 @@ func TestErrorCause_ReleasedOnceUnreachable(t *testing.T) {
 	// other tests' cleanups shrink it concurrently, so global counting
 	// would be flaky.
 	e := asError(errors.New("transient"))
-	key := weak.Make(e)
+	key := causeKey(e)
 	if _, ok := errCauses.Load(key); !ok {
 		t.Fatal("entry missing right after asError")
 	}

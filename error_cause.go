@@ -14,39 +14,39 @@ import (
 //
 // *Error is a generated proto struct, so the original error a non-*Error
 // value was converted from (by asError) cannot live in a struct field.
-// The association lives in errCauses instead: keys are weak pointers, so an
-// entry lasts exactly as long as the *Error it describes and is removed by
-// an AddCleanup once the error is unreachable. The association is visible
-// through (*Error).Unwrap.
-//
-// It is process-local by design: proto serialization (cross-node calls) and
-// proto.Clone keep only Message, which asError already fills with the
-// cause's text.
-var errCauses sync.Map // weak.Pointer[Error] -> error
+// Only setCause receives freshly allocated errors. Unwrap also receives static
+// sentinels, which Go 1.24 cannot pass to weak.Make. Index by address, then
+// verify the weak identity to guard against address reuse before cleanup.
+type errorCause struct {
+	owner weak.Pointer[Error]
+	cause error
+}
 
-// setCause records cause as err's unwrap cause and schedules the entry's
-// removal once err becomes unreachable.
+var errCauses sync.Map // uintptr -> *errorCause
+
+func causeKey(err *Error) uintptr { return reflect.ValueOf(err).Pointer() }
+
 func setCause(err *Error, cause error) *Error {
 	if err == nil || cause == nil {
 		return err
 	}
-	key := weak.Make(err)
-	errCauses.Store(key, cause)
-	runtime.AddCleanup(err, func(k weak.Pointer[Error]) {
-		errCauses.Delete(k)
-	}, key)
+	key := causeKey(err)
+	entry := &errorCause{owner: weak.Make(err), cause: cause}
+	errCauses.Store(key, entry)
+	runtime.AddCleanup(err, func(old *errorCause) {
+		errCauses.CompareAndDelete(key, old)
+	}, entry)
 	return err
 }
 
-// causeOf returns the error err was converted from, or nil.
 func causeOf(err *Error) error {
-	if err == nil {
-		return nil
-	}
-	// err is reachable while causeOf runs (Unwrap was invoked on it), so the
-	// weak key cannot have been zeroed and the entry cannot be gone yet.
-	if cause, ok := errCauses.Load(weak.Make(err)); ok {
-		return cause.(error)
+	if err != nil {
+		if v, ok := errCauses.Load(causeKey(err)); ok {
+			entry := v.(*errorCause)
+			if entry.owner.Value() == err {
+				return entry.cause
+			}
+		}
 	}
 	return nil
 }
