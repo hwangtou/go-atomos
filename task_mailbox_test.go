@@ -30,22 +30,25 @@ func TestTaskMailbox_SerialLifeCycle(t *testing.T) {
 
 	count := 5
 
-	var wg sync.WaitGroup
-	wg.Add(count)
+	// This fixture pushes directly to one mailbox. Keep it alive until
+	// the batch is queued, since a drained serial queue retires itself.
+	ready := make(chan struct{})
+	done := make(chan struct{}, count)
 	expectedIdx := uint64(1)
 	tba.atomos.task.queueMap[mb.mailbox.name] = mb
 
 	for i := 0; i < count; i++ {
 		helper := &taskHelper{
 			task: func(taskID uint64) {
+				<-ready
 				if expectedIdx != taskID {
-					t.Fatal("expected task id ", expectedIdx, " got ", taskID)
+					t.Error("expected task id ", expectedIdx, " got ", taskID)
 				}
 				if getGoID() != taskMailboxGoID {
-					t.Fatal("task is not running in mailbox goID:", taskMailboxGoID)
+					t.Error("task is not running in mailbox goID:", taskMailboxGoID)
 				}
 				atomic.AddUint64(&expectedIdx, 1)
-				wg.Done()
+				done <- struct{}{}
 				t.Log("OK, task executed:", taskID)
 			},
 			taskWithCallback: nil,
@@ -66,10 +69,21 @@ func TestTaskMailbox_SerialLifeCycle(t *testing.T) {
 		am := allocBaseAtomosMail()
 		initTaskQueueMail(am, "", helper)
 
-		mb.mailbox.pushTail(am.mail)
+		if !mb.mailbox.pushTail(am.mail) {
+			close(ready)
+			t.Fatal("serial mailbox rejected task", i)
+		}
 	}
-
-	wg.Wait()
+	close(ready)
+	deadline := time.NewTimer(5 * time.Second)
+	defer deadline.Stop()
+	for i := range count {
+		select {
+		case <-done:
+		case <-deadline.C:
+			t.Fatalf("only %d of %d tasks completed", i, count)
+		}
+	}
 
 	waitMailboxStopped(t, mb.mailbox, 5*time.Second)
 
@@ -104,8 +118,10 @@ func TestTaskMailbox_SerialLifeCycleWithCallback(t *testing.T) {
 
 	count := 5
 
-	var wg sync.WaitGroup
-	wg.Add(count)
+	// This fixture pushes directly to one mailbox. Keep it alive until
+	// the batch is queued, since a drained serial queue retires itself.
+	ready := make(chan struct{})
+	done := make(chan struct{}, count)
 	expectedIdx := uint64(1)
 	tba.expectedCallback = 1
 	tba.atomos.task.queueMap[mb.mailbox.name] = mb
@@ -114,22 +130,23 @@ func TestTaskMailbox_SerialLifeCycleWithCallback(t *testing.T) {
 		helper := &taskHelper{
 			task: nil,
 			taskWithCallback: func(taskID uint64) func() {
+				<-ready
 				if getGoID() != taskMailboxGoID {
-					t.Fatal("task is not running in mailbox goID:", taskMailboxGoID)
+					t.Error("task is not running in mailbox goID:", taskMailboxGoID)
 				}
 				return func() {
 					if expectedIdx != taskID {
-						t.Fatal("expected task id ", expectedIdx, " got ", taskID)
+						t.Error("expected task id ", expectedIdx, " got ", taskID)
 					}
 					atomic.AddUint64(&expectedIdx, 1)
 					if tba.expectedCallback != taskID {
-						t.Fatal("expected callback id ", tba.expectedCallback, " got ", taskID)
+						t.Error("expected callback id ", tba.expectedCallback, " got ", taskID)
 					}
 					if getGoID() != atomosGoID {
-						t.Fatal("callback is not running in atomos goID:", atomosGoID)
+						t.Error("callback is not running in atomos goID:", atomosGoID)
 					}
 					atomic.AddUint64(&tba.expectedCallback, 1)
-					wg.Done()
+					done <- struct{}{}
 					t.Log("OK, task executed:", taskID)
 				}
 			},
@@ -152,10 +169,21 @@ func TestTaskMailbox_SerialLifeCycleWithCallback(t *testing.T) {
 		am.atomosTask.timerState = TaskMailing
 		am.atomosTask.atomosMail = am
 
-		mb.mailbox.pushTail(am.mail)
+		if !mb.mailbox.pushTail(am.mail) {
+			close(ready)
+			t.Fatal("serial mailbox rejected task", i)
+		}
 	}
-
-	wg.Wait()
+	close(ready)
+	deadline := time.NewTimer(5 * time.Second)
+	defer deadline.Stop()
+	for i := range count {
+		select {
+		case <-done:
+		case <-deadline.C:
+			t.Fatalf("only %d of %d tasks completed", i, count)
+		}
+	}
 
 	waitMailboxStopped(t, mb.mailbox, 5*time.Second)
 
