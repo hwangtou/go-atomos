@@ -1,0 +1,48 @@
+// Package monitor defines the common JSON format for the node and atomosctl.
+package monitor
+
+import "encoding/json"
+
+// Node is a point-in-time runtime inventory.
+type Node struct {
+	Cosmos, Node, Startup, State string
+	Peers                        []string
+	Healthy                      bool
+	UptimeSec                    int64
+	Goroutines                   int
+	HeapBytes                    uint64
+	Actors                       []Actor
+	Waits                        []Wait
+	Events                       []Event
+	Cycles, Timeouts             uint64
+}
+
+// Actor includes both elements and atoms. IDs are strings to preserve precision.
+type Actor struct {
+	Element, Atom, Instance, State, Handling string
+	Incarnation, Fence                       string
+	Shard                                    uint32
+	Queue                                    uint32
+	Pending                                  int
+	IdleMS, BusyMS                           int64
+	Inspect, Edit                            bool
+}
+
+// Wait is an active, blocking operation.
+type Wait struct {
+	ID, From, To, Kind, Method string
+	Turn                       uint64
+	ElapsedMS                  int64
+}
+
+// Event is a diagnostic without application payloads.
+type Event struct {
+	Time, Kind, From, To, Method, Chain string
+}
+
+// View carries only the state the application intentionally exposes.
+type View struct {
+	Revision string
+	Data     json.RawMessage
+	Editable bool
+}

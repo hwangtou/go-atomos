@@ -72,6 +72,9 @@ func lifecycleStrictMode(mode LifecycleMode) bool {
 //		AddElementImplementationWithSpawn(myElementImpl)
 //	atomos.Run(runnable)
 type CosmosRunnable struct {
+	watchdog      time.Duration
+	editors       map[[32]byte]string
+	syncRanks     map[string]int
 	config        *Config
 	clock         Clock
 	etcdClient    EtcdClient
@@ -284,6 +287,8 @@ const (
 	// was executing (slow or wedged handler, or an undetectable wait cycle
 	// such as one through user locks).
 	DeadlockEventTimeoutHandling
+	// DeadlockEventSlowHandler marks temporary watchdog quarantine.
+	DeadlockEventSlowHandler
 )
 
 // DeadlockEvent describes one runtime sync-call deadlock detection or
@@ -298,7 +303,7 @@ type DeadlockEvent struct {
 	// Name is the sync message name.
 	Name string
 	// Chain is the readable wait chain for cycle events (e.g.
-	// "g42→node::Elem::a[g7] (cycle)"); empty for timeout events.
+	// "m42→node::Elem::a[m7] (cycle)"); empty for timeout events.
 	Chain string
 	// Err is the error returned to the sync caller.
 	Err error

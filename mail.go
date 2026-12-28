@@ -165,7 +165,8 @@ type mailBox struct {
 
 	logging *loggingAtomos
 
-	goID uint64
+	goID   uint64
+	exited chan struct{}
 }
 
 func newMailBox(name string, handler mailboxHandler, logging *loggingAtomos) *mailBox {
@@ -208,16 +209,15 @@ func (mb *mailBox) waitExit(timeout time.Duration) {
 	if mb == nil {
 		return
 	}
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		goID := mb.goID
-		if goID == 0 {
-			return
-		}
-		if !dumpAllGoID()[goID] {
-			return
-		}
-		time.Sleep(time.Millisecond)
+	mb.mutex.Lock()
+	done := mb.exited
+	mb.mutex.Unlock()
+	if done == nil {
+		return
+	}
+	select {
+	case <-done:
+	case <-time.After(timeout):
 	}
 }
 
@@ -385,7 +385,13 @@ func (mb *mailBox) popByID(id uint64) *mail {
 // removeMail 从邮箱中移除指定邮件
 // Remove specified mail from mailbox
 // remember to release mail after use
-func (mb *mailBox) removeMail(dm *mail) (ok bool) {
+func (mb *mailBox) removeMail(dm *mail) bool { return mb.removeMatchingMail(dm, nil) }
+
+// A late timeout must never unlink a newer user of a recycled mail object.
+func (mb *mailBox) removeOwnedMail(owner *baseAtomosMail) bool {
+	return mb.removeMatchingMail(owner.mail, owner)
+}
+func (mb *mailBox) removeMatchingMail(dm *mail, owner *baseAtomosMail) (ok bool) {
 	mb.mutex.Lock()
 	var pM, m *mail = nil, mb.head
 	if m == nil {
@@ -394,6 +400,12 @@ func (mb *mailBox) removeMail(dm *mail) (ok bool) {
 	}
 	for m != nil {
 		if m == dm {
+			if owner != nil && m.data != owner {
+				if exit, ok := m.data.(*mailExitCommand); !ok || exit.data != owner {
+					mb.mutex.Unlock()
+					return false
+				}
+			}
 			mb.num -= 1
 			if pM == nil {
 				mb.head = m.next
@@ -472,7 +484,11 @@ func (mb *mailBox) stopIfNoMail(onDone func()) (killed bool) {
 
 func (mb *mailBox) startLoop(fn func() *Error, onReady ...func()) *Error {
 	waitStart := make(chan *Error, 1)
-	go mb.loop(waitStart, fn, onReady...)
+	done := make(chan struct{})
+	mb.mutex.Lock()
+	mb.exited = done
+	mb.mutex.Unlock()
+	go func() { defer close(done); mb.loop(waitStart, fn, onReady...) }()
 	err := <-waitStart
 	if err != nil {
 		mb.mutex.Lock()
@@ -544,6 +560,10 @@ func (mb *mailBox) loop(wait chan *Error, fn func() *Error, onReady ...func()) {
 		return
 	}
 
+	if a, ok := mb.handler.(*BaseAtomos); ok {
+		a.process.executors.Store(mb.goID, a)
+		defer a.process.executors.Delete(mb.goID)
+	}
 	mb.logging.pushFrameworkInfoLog("Mailbox: Start. name=(%s)", mb.name)
 	defer func() {
 		mb.logging.pushFrameworkInfoLog("Mailbox: Stop. name=(%s)", mb.name)

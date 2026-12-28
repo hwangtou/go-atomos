@@ -242,6 +242,7 @@ func (tc *testCluster) newTestGRPCServer(process *CosmosProcess) (*grpc.Server, 
 		process: process,
 	}
 	RegisterAtomosRemoteServiceServer(svr, grpcImpl)
+	RegisterWaitProbeServer(svr, waitProbeServer{p: process})
 	go func() {
 		if err := svr.Serve(listener); err != nil {
 			tc.t.Fatalf("CosmosProcess: gRPC server serve failed. err=(%v)", err)

@@ -1,35 +1,29 @@
 package atomos
 
 // Exhaustive deadlock-scenario matrix. Each test maps one row of the
-// enumeration below. "Immediate 84" = the wait-graph rejects the closing push
+// enumeration below. "Immediate 4019" = the wait-graph rejects the closing push
 // with ErrIDFirstSyncCallDeadlock before blocking; "timeout-bounded" = the
 // scenario is invisible to cycle detection (documented blind spot) and the
 // assertion is that timeouts unbind everyone instead of hanging.
 //
 // Ring shape (local):
-//  L1  self-call A→A ...................... immediate 84 (TestDeadlock_SelfCall)
-//  L2  nested two-ring A→B→A .............. immediate 84 (TestDeadlock_Cycle)
-//  L3  simultaneous mutual A↔B ............ immediate 84, exactly one side
+//  L1  self-call A→A ...................... immediate 4019 (TestDeadlock_SelfCall)
+//  L2  nested two-ring A→B→A .............. immediate 4019 (TestDeadlock_Cycle)
+//  L3  simultaneous mutual A↔B ............ immediate 4019, exactly one side
 //                                          (TestDeadlockMatrix_SimultaneousMutualLocal)
-//  L4  long ring A→B→C→A .................. immediate 84
+//  L4  long ring A→B→C→A .................. immediate 4019
 //                                          (TestDeadlockMatrix_ThreeAtomRing)
-//  L5  atom→element→atom ring ............. immediate 84 (element mailbox is
+//  L5  atom→element→atom ring ............. immediate 4019 (element mailbox is
 //                                          in the same wait-graph)
 //                                          (TestDeadlockMatrix_AtomElementAtomRing)
 // Ring shape (cross-node):
-//  C1  A@n1→B@n2→A@n1 .................... immediate 84 (TestDeadlock_CrossNodeCycle)
-//  C2  with local hop A@n1→B@n2→C@n2→A@n1  immediate 84, chain survives local
+//  C1  A@n1→B@n2→A@n1 .................... immediate 4019 (TestDeadlock_CrossNodeCycle)
+//  C2  with local hop A@n1→B@n2→C@n2→A@n1  immediate 4019, chain survives local
 //                                          hops (TestDeadlockMatrix_CrossNodeWithLocalHop)
-//  C3  simultaneous cross-node mutual ..... timeout-bounded: path-pushing only
-//                                          knows its own ancestry, not concurrent
-//                                          siblings (TestDeadlockMatrix_CrossNodeSimultaneous)
-// Invisible to the wait-graph (timeout is the only protection):
-//  I1  user-lock entanglement ............. timeout-bounded
-//                                          (TestDeadlockMatrix_UserLockEntanglement)
-//  I2  wormhole ring (PushWormholeMailAndWaitReply registers no wait edge)
-//                                          timeout-bounded (TestDeadlockMatrix_WormholeCycle)
-//  I3  spawn entanglement (startup waits are not wait-graph edges)
-//                                          bounded (TestDeadlockMatrix_SpawnEntanglement)
+//  C3  simultaneous cross-node mutual ..... probe selects a queued victim
+//  I1  user lock outside framework ........ timeout-bounded
+//  I2  wormhole ring ...................... immediate
+//  I3  spawn entanglement ................. immediate
 // Negatives (must NOT deadlock / must NOT false-positive):
 //  N1  async-then-sync-back ................ succeeds — async is the fix
 //                                          (TestDeadlockMatrix_AsyncBreaksCycle)
@@ -165,7 +159,7 @@ func TestDeadlockMatrix_SimultaneousMutualLocal(t *testing.T) {
 }
 
 // L4: three-atom ring A→B→C→A. The closing push (C→A) walks gA→gB→gC and
-// finds itself: immediate 84.
+// finds itself: immediate 4019.
 func TestDeadlockMatrix_ThreeAtomRing(t *testing.T) {
 	savedDebug := allocMailDebug.Load()
 	allocMailDebug.Store(false)
@@ -207,7 +201,7 @@ func TestDeadlockMatrix_ThreeAtomRing(t *testing.T) {
 
 // L5: atom→element→atom. The element is a mailbox in the same wait-graph:
 // A pushes to the element (edge gA→gElem), the element handler pushes back to
-// A and closes the ring: immediate 84.
+// A and closes the ring: immediate 4019.
 func TestDeadlockMatrix_AtomElementAtomRing(t *testing.T) {
 	savedDebug := allocMailDebug.Load()
 	allocMailDebug.Store(false)
@@ -261,7 +255,7 @@ func TestDeadlockMatrix_AtomElementAtomRing(t *testing.T) {
 
 // C2: cross-node ring with a local hop on the far node —
 // A@src →(remote) B@tgt →(local) C@tgt →(remote) A@src. The wait chain rides
-// the local hop through the mail's ambient chain: immediate 84.
+// the local hop through the mail's ambient chain: immediate 4019.
 func TestDeadlockMatrix_CrossNodeWithLocalHop(t *testing.T) {
 	cluster := newTestCosmosProcessSimulateCluster(t, "hopx_cosmos", "hopx_node")
 	defer cluster.close()
@@ -337,12 +331,8 @@ func TestDeadlockMatrix_CrossNodeWithLocalHop(t *testing.T) {
 	}
 }
 
-// C3: simultaneous cross-node mutual calls (A@src→B@tgt while B@tgt→A@src,
-// both from running handlers). Path-pushing only knows each call's own
-// ancestry — neither chain contains the other's target — so this cannot be
-// detected as a cycle; the assertion is that client deadlines unbind both
-// sides. This is the documented limit of per-request chain propagation
-// (a global coordinator would be needed for these).
+// C3: two independently initiated calls have no common ancestry.
+// A probe must break the ring by rejecting exactly one queued call.
 func TestDeadlockMatrix_CrossNodeSimultaneous(t *testing.T) {
 	cluster := newTestCosmosProcessSimulateCluster(t, "xsim_cosmos", "xsim_node")
 	defer cluster.close()
@@ -388,21 +378,14 @@ func TestDeadlockMatrix_CrossNodeSimultaneous(t *testing.T) {
 	implB.greetingGate = gateB
 	implA.greetingNotify = make(chan struct{}, 1)
 	implB.greetingNotify = make(chan struct{}, 1)
-	// Keep both handlers busy until both inner calls finish. Otherwise
-	// the first timeout frees a mailbox to serve the other call successfully.
-	bothFinished := make(chan struct{})
-	releaseHandlers := sync.OnceFunc(func() { close(bothFinished) })
-	defer releaseHandlers()
 	implA.remoteHook = func(self AtomSelfID) *Error {
 		e := remoteCall(srcToTarget, atomB, self)
 		errA <- errOrNil(e)
-		<-bothFinished
 		return e
 	}
 	implB.remoteHook = func(self AtomSelfID) *Error {
 		e := remoteCall(tgtToSource, atomA, self)
 		errB <- errOrNil(e)
-		<-bothFinished
 		return e
 	}
 
@@ -448,7 +431,6 @@ func TestDeadlockMatrix_CrossNodeSimultaneous(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > 3*time.Second {
 		t.Fatalf("both sides should unbind via deadline quickly, took %v", elapsed)
 	}
-	releaseHandlers()
 	for range 2 {
 		select {
 		case <-replies:
@@ -456,14 +438,14 @@ func TestDeadlockMatrix_CrossNodeSimultaneous(t *testing.T) {
 			t.Fatal("async reply missing after remote call completed")
 		}
 	}
-	for name, e := range map[string]error{"A": innerA, "B": innerB} {
-		if e == nil {
-			t.Fatalf("side %s: expected deadline error, got nil", name)
-		}
-		if CodeOf(e) == ErrCodeIDFirstSyncCallDeadlock {
-			t.Fatalf("side %s: simultaneous cross-node calls are NOT detectable as cycles; unexpected 84: %v", name, e)
-		}
+	if CodeOf(innerA) == ErrCodeIDFirstSyncCallDeadlock && innerB == nil {
+		return
 	}
+	if CodeOf(innerB) == ErrCodeIDFirstSyncCallDeadlock && innerA == nil {
+		return
+	}
+	t.Fatalf("expected one rejected call and one successful call, got A=%v B=%v", innerA, innerB)
+
 }
 
 // I1: user-lock entanglement — A holds a mutex and calls B; B's handler needs
@@ -516,7 +498,7 @@ func TestDeadlockMatrix_UserLockEntanglement(t *testing.T) {
 			t.Fatalf("expected TimeoutHandling (B's handler is executing), got: %v", err)
 		}
 		if elapsed > 2*time.Second {
-			t.Fatalf("entanglement should unbind at the 300ms timeout, took %v", elapsed)
+			t.Fatalf("entanglement should unbind immediately, took %v", elapsed)
 		}
 	})
 }
@@ -526,11 +508,7 @@ type matrixWormhole struct{}
 
 func (matrixWormhole) IsWormhole() {}
 
-// I2: wormhole ring — A sends a wormhole to B (A's mailbox blocks in
-// PushWormholeMailAndWaitReply, which registers no wait-graph edge), and B's
-// AcceptWormhole sync-calls back A. Invisible to cycle detection by design
-// today; the assertion is that the wormhole timeout unbinds both sides (and
-// notably: NOT a deadlock report).
+// I2: the blocking wormhole and its synchronous callback form a ring.
 func TestDeadlockMatrix_WormholeCycle(t *testing.T) {
 	savedDebug := allocMailDebug.Load()
 	allocMailDebug.Store(false)
@@ -576,30 +554,24 @@ func TestDeadlockMatrix_WormholeCycle(t *testing.T) {
 		start := time.Now()
 		_, err = atomAID.SyncMessagingByName(p.local, "Greeting", &ForTestGreetingI{Mode: 5}, ArgBaseAtomosTimeout(3*time.Second))
 		elapsed := time.Since(start)
-		if err == nil {
-			t.Fatal("wormhole ring must produce an error (timeout-bounded)")
-		}
-		if CodeOf(err) == ErrCodeIDFirstSyncCallDeadlock {
-			t.Fatalf("wormhole waits register no wait edges; deadlock report would be unexpected: %v", err)
+		if CodeOf(err) != ErrCodeIDFirstSyncCallDeadlock {
+			t.Fatalf("expected a wormhole cycle, got %v", err)
 		}
 		select {
 		case <-done:
 		case <-time.After(3 * time.Second):
 			t.Fatal("B's AcceptWormhole did not unbind")
 		}
-		if CodeOf(bInnerErr) != ErrCodeAtomosPushTimeoutReject {
-			t.Fatalf("B's inner call should be a timeout error, got: %v", bInnerErr)
+		if CodeOf(bInnerErr) != ErrCodeIDFirstSyncCallDeadlock {
+			t.Fatalf("B's inner call should be a cycle, got: %v", bInnerErr)
 		}
 		if elapsed > 2*time.Second {
-			t.Fatalf("wormhole ring should unbind at the 300ms timeout, took %v", elapsed)
+			t.Fatalf("wormhole ring should unbind immediately, took %v", elapsed)
 		}
 	})
 }
 
-// I3: spawn entanglement — A's handler spawns a fresh atom whose Spawn
-// startup sync-calls back A. Atom startup waits are not wait-graph edges, so
-// this cannot close a detected cycle; the assertion is bounded completion on
-// both sides (no permanent wedge, no hang past the timeouts).
+// I3: register the spawn dependency before the child's startup hook runs.
 func TestDeadlockMatrix_SpawnEntanglement(t *testing.T) {
 	savedDebug := allocMailDebug.Load()
 	allocMailDebug.Store(false)
@@ -646,20 +618,11 @@ func TestDeadlockMatrix_SpawnEntanglement(t *testing.T) {
 		start := time.Now()
 		_, err = atomAID.SyncMessagingByName(p.local, "Greeting", &ForTestGreetingI{Mode: 5}, ArgBaseAtomosTimeout(3*time.Second))
 		elapsed := time.Since(start)
-		// Observed behavior (mechanism): B's startup callback to A queues
-		// behind A's busy mailbox and times out with ErrAtomosPushTimeoutReject
-		// (code 80, mail still queued); that failure propagates up through the
-		// spawn chain and unbinds A — the whole ring resolves in ~300ms.
-		// Spawn startup waits register no wait-graph edges, so this is
-		// timeout-bounded, not a detected cycle.
-		if err == nil {
-			t.Fatal("expected the spawn-entanglement error to propagate back")
-		}
-		if CodeOf(err) != ErrCodeAtomosPushTimeoutReject {
-			t.Fatalf("expected ErrCodeAtomosPushTimeoutReject from the startup callback, got: %v", err)
+		if CodeOf(err) != ErrCodeIDFirstSyncCallDeadlock {
+			t.Fatalf("expected startup cycle, got %v", err)
 		}
 		if elapsed > 2*time.Second {
-			t.Fatalf("spawn entanglement must unbind at the callback timeout, took %v", elapsed)
+			t.Fatalf("spawn entanglement must unbind immediately, took %v", elapsed)
 		}
 		t.Logf("spawn entanglement resolved in %v: err=%v", elapsed, err)
 	})

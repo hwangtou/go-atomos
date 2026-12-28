@@ -24,8 +24,10 @@ import (
 // that was previously package-level global state, enabling isolated instances
 // for testing and multi-tenant scenarios.
 type CosmosProcess struct {
-	mutex sync.RWMutex
-	state CosmosProcessState
+	watchdog time.Duration
+	history  waitHistory
+	mutex    sync.RWMutex
+	state    CosmosProcessState
 
 	startupID uint64
 	clock     Clock
@@ -42,18 +44,15 @@ type CosmosProcess struct {
 	// (pre-respawn) tracker from a current one without pointer/manager rewiring.
 	instanceSeq atomic.Uint64
 
-	// waitMu guards waitGraph, the sync-call wait-graph used for deadlock
-	// detection. Each edge (executingGoID → waitEdge) records that a
-	// goroutine is blocked in PushSyncMessage.waitReply waiting for a target
-	// Atom's mailbox goroutine to process a sync mail. A cycle in this graph
-	// (e.g. A's mailbox blocked on B while B's mailbox is blocked on A) is a
-	// deadlock; PushSyncMessage checks this before enqueue and returns
-	// ErrIDFirstSyncCallDeadlock immediately instead of waiting out the
-	// timeout. Edges carry the target's ID for readable chain diagnostics and,
-	// when syncDeadlockDebug is on, the caller's stack at push time.
-	waitMu    sync.Mutex
-	waitGraph map[uint64]waitEdge
-	syncWaits map[string]int
+	// waitGraph is keyed by process-local activation, independent of goroutine identity.
+	executors    sync.Map // legacy goroutine adapter -> current mailbox
+	pendingWaits sync.Map
+	probes       atomic.Int64
+	waitSequence atomic.Uint64
+	waitIndex    map[waitAddress]uint64
+	waitMu       sync.Mutex
+	waitGraph    map[uint64]waitEdge
+	syncWaits    map[string]int
 
 	// syncChainMu guards syncChains, the ambient cross-node wait chain per
 	// mailbox goroutine. While a chain-carrying sync mail executes on a
@@ -246,73 +245,13 @@ func (p *CosmosProcess) allocInstanceID() uint64 {
 	return p.instanceSeq.Add(1)
 }
 
-// waitEdge records one blocked sync call in the wait-graph: the target
-// Atom's mailbox goroutine, the target's ID (for readable chain diagnostics),
-// and — when syncDeadlockDebug is enabled — the caller's stack captured at
-// push time.
 type waitEdge struct {
-	targetGoID uint64
-	targetID   *IDInfo
-	frames     []uintptr
-}
-
-// detectDeadlockAndWait checks whether adding a wait edge callerGoID →
-// targetGoID would close a cycle in the sync-call wait-graph. If it would, it
-// returns true (deadlock) and does NOT register the edge. If it would not, it
-// registers the edge atomically (under waitMu) and returns false. The
-// check+register is atomic so that two concurrent sync pushes that would form a
-// cycle cannot both pass the check (the second sees the first's edge).
-//
-// callerGoID is the goroutine currently executing PushSyncMessage (about to
-// block in waitReply); targetGoID is the target Atom's mailbox goroutine;
-// targetID identifies the target Atom for readable diagnostics.
-func (p *CosmosProcess) detectDeadlockAndWait(callerGoID, targetGoID uint64, targetID *IDInfo) (deadlock bool) {
-	if p == nil {
-		return false
-	}
-	p.waitMu.Lock()
-	defer p.waitMu.Unlock()
-	// Walk the wait chain starting from the target: if the target can already
-	// reach the caller, adding caller→target closes a cycle.
-	cur := targetGoID
-	for cur != 0 {
-		if cur == callerGoID {
-			return true // cycle: target reaches caller
-		}
-		edge, ok := p.waitGraph[cur]
-		if !ok {
-			break // chain ended, no cycle
-		}
-		cur = edge.targetGoID
-	}
-	// No cycle: register the edge. Each goroutine has at most one outstanding
-	// wait edge at a time (it blocks synchronously), so a plain assignment is
-	// correct. Lazy-init the map for CosmosProcess instances constructed
-	// outside init() (e.g. bare test fixtures).
-	if p.waitGraph == nil {
-		p.waitGraph = map[uint64]waitEdge{}
-	}
-	var frames []uintptr
-	if p.syncDeadlockDebug {
-		pcs := make([]uintptr, 32)
-		if n := runtime.Callers(3, pcs); n > 0 {
-			frames = pcs[:n]
-		}
-	}
-	p.waitGraph[callerGoID] = waitEdge{targetGoID: targetGoID, targetID: targetID, frames: frames}
-	return false
-}
-
-// removeWaitEdge removes the wait edge for the given executing goroutine. Called
-// after waitReply returns (success, timeout, or error) so the graph does not
-// retain stale edges.
-func (p *CosmosProcess) removeWaitEdge(executingGoID uint64) {
-	if p == nil {
-		return
-	}
-	p.waitMu.Lock()
-	delete(p.waitGraph, executingGoID)
-	p.waitMu.Unlock()
+	targetMailbox       uint64 // local mailbox activation, zero for RPC
+	source, targetID    *IDInfo
+	token, kind, method string
+	turn                uint64
+	started             time.Time
+	frames              []uintptr
 }
 
 func syncChainLink(id *IDInfo) string {
@@ -360,7 +299,7 @@ func (p *CosmosProcess) isSyncWaiting(id *IDInfo) bool {
 }
 
 // waitChain returns a human-readable description of the wait chain from `from`
-// to `to` (inclusive), e.g. "g42→Atom(node::Elem::a)[g7]→Atom(node::Elem::b)[g42 (cycle)]".
+// to `to` (inclusive), e.g. "m42→Atom(node::Elem::a)[m7]→Atom(node::Elem::b)[m42] (cycle)".
 // Caller must hold no lock; this acquires waitMu briefly. Only meaningful once
 // a cycle is already confirmed.
 func (p *CosmosProcess) waitChain(from, to uint64) string {
@@ -370,15 +309,15 @@ func (p *CosmosProcess) waitChain(from, to uint64) string {
 	p.waitMu.Lock()
 	defer p.waitMu.Unlock()
 	var b strings.Builder
-	fmt.Fprintf(&b, "g%d", from)
+	fmt.Fprintf(&b, "m%d", from)
 	cur := from
 	for cur != 0 {
 		edge, ok := p.waitGraph[cur]
 		if !ok {
 			break
 		}
-		fmt.Fprintf(&b, "→%s[g%d]", edge.targetID.Info(), edge.targetGoID)
-		cur = edge.targetGoID
+		fmt.Fprintf(&b, "→%s[m%d]", edge.targetID.Info(), edge.targetMailbox)
+		cur = edge.targetMailbox
 		if cur == to {
 			b.WriteString(" (cycle)")
 			break
@@ -404,13 +343,13 @@ func (p *CosmosProcess) waitChainStacks(from, to uint64) string {
 			break
 		}
 		if len(edge.frames) > 0 {
-			fmt.Fprintf(&b, "\n  goroutine %d waiting for %s[g%d] at:", cur, edge.targetID.Info(), edge.targetGoID)
+			fmt.Fprintf(&b, "\n  mailbox %d waiting for %s[m%d] at:", cur, edge.targetID.Info(), edge.targetMailbox)
 			renderFrames(&b, edge.frames)
 		}
-		if edge.targetGoID == to {
+		if edge.targetMailbox == to {
 			break
 		}
-		cur = edge.targetGoID
+		cur = edge.targetMailbox
 	}
 	return b.String()
 }
@@ -533,6 +472,7 @@ func (p *CosmosProcess) Start(runnable *CosmosRunnable) error {
 		if runnable.idTrackerDebug != nil {
 			p.idTrackerDebug = *runnable.idTrackerDebug
 		}
+		p.watchdog = runnable.watchdog
 		if runnable.syncDeadlockDebug != nil {
 			p.syncDeadlockDebug = *runnable.syncDeadlockDebug
 		}
@@ -1282,6 +1222,7 @@ func (p *CosmosProcess) prepareClusterLocalNode(endpoints []string, nodeName str
 			process: p,
 		}
 		RegisterAtomosRemoteServiceServer(svr, p.cluster.grpcImpl)
+		RegisterWaitProbeServer(svr, waitProbeServer{p: p})
 		go func() {
 			if err := svr.Serve(listener); err != nil {
 				p.local.coreLog().coreInfo("CosmosProcess: gRPC server has exited. err=(%v)", err)
@@ -1518,6 +1459,7 @@ func (p *CosmosProcess) onDeadlockEvent(e *DeadlockEvent) {
 	if p == nil || e == nil {
 		return
 	}
+	p.history.record(e)
 	runnable := p.local.runnable
 	if runnable == nil {
 		return

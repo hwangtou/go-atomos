@@ -500,7 +500,7 @@ func (m *lifecycleManager) executeHalt(callerID ID, id *IDInfo, operationID stri
 		}
 		// A rejected timeout removed the kill from the queue. Restore the
 		// running owner rather than deleting an atom that is still live.
-		return m.finishHalt(operationID, claim, killErr, retain, CodeOf(killErr) == ErrCodeAtomosPushTimeoutReject)
+		return m.finishHalt(operationID, claim, killErr, retain, CodeOf(killErr) == ErrCodeAtomosPushTimeoutReject || CodeOf(killErr) == ErrCodeIDFirstSyncCallDeadlock || CodeOf(killErr) == ErrCodeFrameworkIncorrectUsage)
 	}
 }
 
@@ -543,6 +543,13 @@ func (m *lifecycleManager) halt(ctx context.Context, callerID ID, id *IDInfo, op
 			return m.waitOperation(ctx, operationID, fingerprint, AtomOperationKind_AtomOperationKindHalt)
 		}
 		return result, nil
+	}
+	if m.process.executing() != nil {
+		preflight, err := m.process.beginDependency(id, id.InstanceId, "halt", "Kill")
+		if err != nil {
+			return nil, err
+		}
+		preflight.end()
 	}
 	owner, _, loadErr := m.loadOwner(id.Element, id.Atom)
 	if loadErr != nil {

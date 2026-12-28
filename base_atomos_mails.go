@@ -1,6 +1,7 @@
 package atomos
 
 import (
+	"context"
 	"sync"
 	"time"
 
@@ -59,6 +60,8 @@ const (
 // Atomos Mail
 
 type baseAtomosMail struct {
+	localWait waitRegistration
+	manager   *managerRequest
 	// 具体的Mail实例
 	// Concrete Mail instance.
 	mail *mail
@@ -99,6 +102,7 @@ type baseAtomosMail struct {
 	// executes this mail, the chain becomes the process's ambient chain so a
 	// remote call made from the handler extends it.
 	waitChain []string
+	waitID    string
 
 	// 用于发邮件时阻塞调用go程，以及返回结果用的channel。
 	// A channel used to block messaging goroutine, and return the result.
@@ -286,6 +290,7 @@ func (m *baseAtomosMail) sendReply(resp proto.Message, err *Error) {
 		return
 	}
 
+	m.localWait.end()
 	m.mailReply.resp = resp
 	m.mailReply.err = err
 	select {
@@ -331,23 +336,65 @@ func (m *baseAtomosMail) waitReply(a *BaseAtomos, helper *baseAtomosHelper) (res
 	timer := a.process.getClock().NewTimer(timeout)
 	defer timer.Stop()
 	var reply *mailReply
-	select {
-	case reply = <-waitCh:
-	case <-timer.C():
-		if a.mailbox.removeMail(m.mail) {
+	var probe <-chan time.Time
+	if m.waitID != "" && a.process.cluster.remoteCosmos != nil {
+		delay := time.NewTimer(20 * time.Millisecond)
+		defer delay.Stop()
+		probe = delay.C
+	}
+	var cycle <-chan string
+	for {
+		select {
+		case <-probe:
+			probe = nil
+			if _, ok := a.process.pendingWaits.Load(m.waitID); !ok {
+				continue
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			found := make(chan string, 1)
+			cycle = found
+			go func() {
+				for {
+					if _, ok := a.process.pendingWaits.Load(m.waitID); !ok {
+						return
+					}
+					if path := a.process.probeCycle(ctx, a.id, m.waitID); path != "" {
+						found <- path
+						return
+					}
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(100 * time.Millisecond):
+					}
+				}
+			}()
+			continue
+		case path := <-cycle:
+			if !a.mailbox.removeOwnedMail(m) {
+				continue
+			}
 			releaseMail(m.mail)
-			err := NewErrorf(ErrCodeAtomosPushTimeoutReject, "Atomos: Message is timeout and rejected. id=(%s),name=(%s),timeout=(%v)", a.id.Info(), m.name, timeout).AddStack(nil)
-			a.process.onDeadlockEvent(&DeadlockEvent{
-				Kind: DeadlockEventTimeoutReject, Target: a.id.Info(), Name: m.name, Err: errOrNil(err),
-			})
-			return nil, err
-		} else {
-			err := NewErrorf(ErrCodeAtomosPushTimeoutHandling, "Atomos: Message is handling timeout. id=(%s),name=(%s),timeout=(%v),current=(%s)", a.id.Info(), m.name, timeout, a.currentHandlingMessage()).AddStack(nil)
-			a.process.onDeadlockEvent(&DeadlockEvent{
-				Kind: DeadlockEventTimeoutHandling, Target: a.id.Info(), Name: m.name, Err: errOrNil(err),
-			})
-			return nil, err
+			return nil, a.process.crossCycle(m.from.GetIDInfo(), a.id, m.name, path)
+		case reply = <-waitCh:
+		case <-timer.C():
+			if a.mailbox.removeOwnedMail(m) {
+				releaseMail(m.mail)
+				err := NewErrorf(ErrCodeAtomosPushTimeoutReject, "Atomos: Message is timeout and rejected. id=(%s),name=(%s),timeout=(%v)", a.id.Info(), m.name, timeout).AddStack(nil)
+				a.process.onDeadlockEvent(&DeadlockEvent{
+					Kind: DeadlockEventTimeoutReject, Target: a.id.Info(), Name: m.name, Err: errOrNil(err),
+				})
+				return nil, err
+			} else {
+				err := NewErrorf(ErrCodeAtomosPushTimeoutHandling, "Atomos: Message is handling timeout. id=(%s),name=(%s),timeout=(%v),current=(%s)", a.id.Info(), m.name, timeout, a.currentHandlingMessage()).AddStack(nil)
+				a.process.onDeadlockEvent(&DeadlockEvent{
+					Kind: DeadlockEventTimeoutHandling, Target: a.id.Info(), Name: m.name, Err: errOrNil(err),
+				})
+				return nil, err
+			}
 		}
+		break
 	}
 	// Wait channel must be empty before delete a mail.
 	if reply == nil {

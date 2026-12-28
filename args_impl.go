@@ -121,7 +121,8 @@ func (argBaseAtomosFromRemoteOnly) argForBaseAtomos() {}
 // argBaseAtomosWaitChain carries the cross-node sync-call wait chain into a
 // remote-originated sync mail. Internal only.
 type argBaseAtomosWaitChain struct {
-	chain []string
+	incoming string
+	chain    []string
 }
 
 func (argBaseAtomosWaitChain) getArgType() ArgType {

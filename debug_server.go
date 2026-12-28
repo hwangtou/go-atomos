@@ -41,6 +41,7 @@ const (
 )
 
 type debugServer struct {
+	slots        chan struct{}
 	process      *CosmosProcess
 	listener     net.Listener
 	server       *http.Server
@@ -86,6 +87,7 @@ func startDebugServer(p *CosmosProcess, addr string) *debugServer {
 		return nil
 	}
 	ds := &debugServer{
+		slots:        make(chan struct{}, 32),
 		process:      p,
 		listener:     ln,
 		started:      time.Now(),
@@ -95,6 +97,11 @@ func startDebugServer(p *CosmosProcess, addr string) *debugServer {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", ds.handleIndex)
 	mux.HandleFunc("/elements", ds.handleElements)
+	for _, path := range []string{"/runtime", "/debug/atomos/waits", "/debug/atomos/deadlocks", "/debug/atomos/slow-handlers"} {
+		mux.HandleFunc("GET "+path, ds.handleRuntime)
+	}
+	mux.HandleFunc("GET /actor", ds.handleActor)
+	mux.HandleFunc("PUT /actor", ds.handleActor)
 	mux.HandleFunc("/schema", ds.handleSchema)
 	mux.HandleFunc("/metrics", ds.handleMetrics)
 	mux.HandleFunc("/healthz", ds.handleHealthz)
@@ -316,9 +323,9 @@ th,td{border:1px solid #999;padding:2px 8px;text-align:left}th{background:#eee}<
 	edges := ds.waitEdgesSnapshot()
 	fmt.Fprintf(&b, "<h2>sync wait graph (%d edges)</h2>", len(edges))
 	if len(edges) > 0 {
-		b.WriteString("<table><tr><th>blocked goroutine</th><th>waiting for</th></tr>")
+		b.WriteString("<table><tr><th>caller</th><th>waiting for</th></tr>")
 		for _, edge := range edges {
-			fmt.Fprintf(&b, "<tr><td>%d</td><td>%s</td></tr>", edge.targetGoID, html.EscapeString(edge.targetID.Info()))
+			fmt.Fprintf(&b, "<tr><td>%s</td><td>%s</td></tr>", html.EscapeString(edge.source.Info()), html.EscapeString(edge.targetID.Info()))
 		}
 		b.WriteString("</table>")
 	}
@@ -385,6 +392,7 @@ func (ds *debugServer) metricsText() string {
 			lmetric("atomos_atom_idle_seconds", "Seconds since the atom last finished a mail.", la, a.IdleTime.Seconds())
 		}
 	}
+	fmt.Fprintf(&b, "# TYPE atomos_deadlocks_detected_total counter\natomos_deadlocks_detected_total %d\n# TYPE atomos_wait_timeouts_total counter\natomos_wait_timeouts_total %d\n", p.history.cycles.Load(), p.history.timeouts.Load())
 	metric("atomos_elements", "Number of local elements.", elementsCount)
 
 	p.waitMu.Lock()

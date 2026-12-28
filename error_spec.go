@@ -131,6 +131,7 @@ var errorSpecs = map[int64]errorSpec{
 	ErrCodeAsyncCallbackCancelledByHalt:  newErrorSpec(errorClassCanceled, errorOutcomeNotExecuted, recoveryNone, codes.Canceled),
 	ErrCodeAsyncRetryQueueFull:           newErrorSpec(errorClassResourceExhausted, errorOutcomeNotExecuted, recoveryBackoff, codes.ResourceExhausted),
 	ErrCodeAsyncDuplicateMessage:         newErrorSpec(errorClassAlreadyExists, errorOutcomeNotExecuted, recoveryNone, codes.AlreadyExists),
+	ErrCodeHandlerBusy:                   newErrorSpec(errorClassResourceExhausted, errorOutcomeNotExecuted, recoveryBackoff, codes.ResourceExhausted),
 	ErrCodeAsyncRetryUnavailable:         newErrorSpec(errorClassUnavailable, errorOutcomeNotExecuted, recoveryNone, codes.Unavailable),
 
 	ErrCodeCosmosNodeDraining:      newErrorSpec(errorClassUnavailable, errorOutcomeNotExecuted, recoveryRebind, codes.Unavailable),

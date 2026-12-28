@@ -294,7 +294,24 @@ func (a *atomosRemoteService) syncMessagingByName(ctx context.Context, req *Cosm
 	// A chain entry closes a cycle only while that target is still blocked in
 	// an outgoing sync call. Entries left by a timed-out upstream are stale and
 	// must not reject a fresh callback.
-	if len(req.CosmosArgs.GetWaitChain()) > 0 {
+	token := incomingWait(ctx)
+	if len(req.CosmosArgs.GetWaitChain()) > 128 {
+		rsp.Error = NewError(ErrCodeCosmosRemoteRequestInvalid, "oversize wait chain")
+		return rsp, nil
+	}
+	if token != "" {
+		for _, link := range req.CosmosArgs.GetWaitChain() {
+			if link != syncChainLink(req.To) {
+				continue
+			}
+			if path := a.process.probeCycle(ctx, req.To, token); path != "" {
+				rsp.Error = a.process.crossCycle(req.CallerId, req.To, req.Message, path)
+				return rsp, nil
+			}
+			break
+		}
+	}
+	if token == "" && len(req.CosmosArgs.GetWaitChain()) > 0 {
 		to := req.To.Info()
 		targetLink := syncChainLink(req.To)
 		for _, link := range req.CosmosArgs.GetWaitChain() {
@@ -355,7 +372,11 @@ func (a *atomosRemoteService) syncMessagingByName(ctx context.Context, req *Cosm
 		}
 
 		// Sync messaging.
-		out, serr := id.SyncMessagingByName(callerID, req.Message, in, createExtForCosmosArgs(req.CosmosArgs)...)
+		ext := createExtForCosmosArgs(req.CosmosArgs)
+		if token != "" && len(req.CosmosArgs.GetWaitChain()) > 0 {
+			ext[len(ext)-1] = argBaseAtomosWaitChain{chain: req.CosmosArgs.WaitChain, incoming: token}
+		}
+		out, serr := id.SyncMessagingByName(callerID, req.Message, in, ext...)
 		if out != nil {
 			rsp.Reply, _ = anypb.New(out)
 		}

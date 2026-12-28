@@ -1,0 +1,18 @@
+syntax = "proto3";
+package atomos;
+option go_package = "github.com/hwangtou/go-atomos;atomos";
+import "atomos.proto";
+
+// One hop only. The initiator bounds traversal and revalidates the wait IDs.
+service WaitProbe {
+  rpc Inspect(WaitQuery) returns (WaitState);
+}
+message WaitQuery {
+  IDInfo actor = 1;
+  string incoming = 2;
+}
+message WaitState {
+  string wait_id = 1;
+  IDInfo target = 2;
+  bool incoming_queued = 3;
+}

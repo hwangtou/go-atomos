@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -95,6 +96,11 @@ type BaseAtomosWormhole interface {
 // BaseAtomos 基础Atomos
 // Base Atomos
 type BaseAtomos struct {
+	watchdog       Timer
+	quarantined    bool
+	deferred       *continuation // mailbox-owned, consumed immediately on return
+	busySince      time.Time
+	turn           atomic.Uint64
 	asyncMessageID string // scoped to the active mailbox handler
 	// 进程
 	process *CosmosProcess
@@ -212,67 +218,30 @@ func (a *BaseAtomos) PushSyncMessage(from ID, name string, in proto.Message, ext
 		return nil, fenceErr
 	}
 
+	if a.isQuarantined() {
+		return nil, ErrHandlerBusy
+	}
 	helper := createBaseAtomosHelper(BaseAtomosMailSync, ext)
 	if helper.hasErrors() {
 		return nil, helper.getError()
 	}
 
-	// Deadlock detection: check whether this sync call would close a cycle in
-	// the local wait-graph. The executing goroutine (getGoID) is about to block
-	// in waitReply waiting for the target Atom's mailbox goroutine (a.GetGoID).
-	// If the target can already reach the caller via existing wait-edges, this
-	// push would deadlock — return immediately instead of waiting 10s.
-	// Remote targets (goID==0) cannot form local cycles and are skipped.
-	callerGoID := getGoID()
-	targetGoID := a.GetGoID()
-	waitKey := a.process.beginSyncWait(from.GetIDInfo())
-	defer a.process.endSyncWait(waitKey)
-	hasWaitEdge := false
-	if callerGoID != 0 && targetGoID != 0 {
-		if callerGoID == targetGoID {
-			err := NewErrorf(ErrCodeIDFirstSyncCallDeadlock,
-				"Atomos: Sync call deadlock (self). caller=(%s) target=(%s) name=(%s)",
-				from.GetIDInfo().Info(), a.id.Info(), name).AddStack(nil)
-			a.process.onDeadlockEvent(&DeadlockEvent{
-				Kind: DeadlockEventCycle, Caller: from.GetIDInfo().Info(), Target: a.id.Info(),
-				Name: name, Err: errOrNil(err),
-			})
-			return nil, err
-		}
-		if a.process.detectDeadlockAndWait(callerGoID, targetGoID, a.id) {
-			err := NewErrorf(ErrCodeIDFirstSyncCallDeadlock,
-				"Atomos: Sync call deadlock (cycle). caller=(%s) target=(%s) name=(%s) chain=%s%s",
-				from.GetIDInfo().Info(), a.id.Info(), name,
-				a.process.waitChain(targetGoID, callerGoID),
-				a.process.waitChainStacks(targetGoID, callerGoID)).AddStack(nil)
-			a.process.onDeadlockEvent(&DeadlockEvent{
-				Kind: DeadlockEventCycle, Caller: from.GetIDInfo().Info(), Target: a.id.Info(),
-				Name: name, Chain: a.process.waitChain(targetGoID, callerGoID), Err: errOrNil(err),
-			})
-			return nil, err
-		}
-		hasWaitEdge = true
+	wait, fail := a.process.beginDependency(a.id, a.instanceID, "sync", name)
+	if fail != nil {
+		return nil, fail
 	}
-	// Ensure the wait edge is removed on every exit path after this point.
-	removeEdge := func() {
-		if hasWaitEdge {
-			a.process.removeWaitEdge(callerGoID)
-			hasWaitEdge = false
-		}
-	}
-
+	defer wait.end()
 	am := allocBaseAtomosMail()
 	initBaseAtomosMailSync(am, from, name, in)
-	// A remote-originated call already includes its caller. A nested local hop
-	// inherits the ambient chain and adds the local caller before the next hop.
+	am.localWait = wait
+	am.waitChain, am.waitID = wait.chain, wait.token
 	if helper.waitChain != nil {
-		am.waitChain = helper.waitChain
-	} else if chain := a.process.currentSyncChain(callerGoID); len(chain) > 0 {
-		am.waitChain = make([]string, 0, len(chain)+1)
-		am.waitChain = append(am.waitChain, chain...)
-		am.waitChain = append(am.waitChain, syncChainLink(from.GetIDInfo()))
+		am.waitChain, am.waitID = helper.waitChain, helper.incoming
 	}
-
+	if am.waitID != "" {
+		a.process.pendingWaits.Store(am.waitID, true)
+		defer a.process.pendingWaits.Delete(am.waitID)
+	}
 	var ok bool
 	if helper.appendToHead {
 		ok = a.mailbox.pushHead(am.mail)
@@ -280,13 +249,13 @@ func (a *BaseAtomos) PushSyncMessage(from ID, name string, in proto.Message, ext
 		ok = a.mailbox.pushTail(am.mail)
 	}
 	if !ok {
-		removeEdge()
+		releaseMail(am.mail)
 		return reply, NewErrorf(ErrCodeAtomosIsNotRunning,
 			"Atomos is not running. from=(%s),name=(%s),in=(%v)", from, name, in).AddStack(nil)
 	}
 
 	replyInterface, ierr := am.waitReply(a, helper)
-	removeEdge()
+
 	if ierr != nil && ierr.Code == ErrCodeAtomosIsNotRunning {
 		return nil, ierr.AddStack(nil)
 	}
@@ -305,6 +274,9 @@ func (a *BaseAtomos) PushAsyncMessage(from ID, name string, in proto.Message, ca
 		return fenceErr
 	}
 
+	if a.isQuarantined() {
+		return ErrHandlerBusy
+	}
 	helper := createBaseAtomosHelper(BaseAtomosMailAsync, ext)
 	if helper.hasErrors() {
 		return helper.getError()
@@ -357,10 +329,25 @@ func (a *BaseAtomos) PushAsyncMessageCallback(callerID ID, name string, startupI
 		a.Log().Debug("PushAsyncMessageCallback called with empty asyncID. name=(%s)", name)
 		return
 	}
+	// A continuation can expire while its target is still running. Discard
+	// late replies before queueing, even during shutdown of the caller.
+	if asyncID&continuationBit != 0 {
+		a.asyncCallMutex.Lock()
+		_, pending := a.asyncCallbackMap[asyncID]
+		a.asyncCallMutex.Unlock()
+		if !pending {
+			return
+		}
+	}
 	am := allocBaseAtomosMail()
 	initAsyncMessageCallbackMail(am, callerID, name, startupID, asyncID, reply, asError(err))
 
 	if ok := a.mailbox.pushTail(am.mail); !ok {
+		releaseMail(am.mail)
+		if asyncID&continuationBit != 0 {
+			// The stopping mailbox cancels its pending callbacks.
+			return
+		}
 		a.log.logging.pushFrameworkErrorLog("PushAsyncMessageCallback: Atomos is not running. name=(%s)", name)
 	}
 
@@ -393,6 +380,13 @@ func (a *BaseAtomos) PushKillMail(from ID, ext ...ArgsForBaseAtomos) (err error)
 		return helper.getError()
 	}
 
+	if helper.waitKilled {
+		wait, fail := a.process.beginDependency(a.id, a.instanceID, "halt", "Kill")
+		if fail != nil {
+			return fail
+		}
+		defer wait.end()
+	}
 	_, am, m := allocBaseAtomosKillMail()
 	initAtomosKillMail(am, from)
 	am.afterHalt = afterHalt
@@ -404,6 +398,7 @@ func (a *BaseAtomos) PushKillMail(from ID, ext ...ArgsForBaseAtomos) (err error)
 		ok = a.mailbox.pushTail(m)
 	}
 	if !ok {
+		releaseMail(m)
 		return NewErrorf(ErrCodeAtomosIsNotRunning, "Atomos is not running. from=(%s),wait=(%v)", from, helper.waitKilled).AddStack(nil)
 	}
 	if helper.waitKilled {
@@ -418,12 +413,22 @@ func (a *BaseAtomos) PushWormholeMailAndWaitReply(from ID, wormhole BaseAtomosWo
 		return NewErrorf(ErrCodeFrameworkIncorrectUsage, "Atomos: from ID is nil.").AddStack(nil)
 	}
 
+	if a.isQuarantined() {
+		return ErrHandlerBusy
+	}
 	helper := createBaseAtomosHelper(BaseAtomosMailWormhole, ext)
 	if helper.hasErrors() {
 		return helper.getError()
 	}
 
+	wait, fail := a.process.beginDependency(a.id, a.instanceID, "wormhole", "AcceptWormhole")
+	if fail != nil {
+		return fail
+	}
+	defer wait.end()
 	am := allocBaseAtomosMail()
+	am.localWait = wait
+	am.waitChain = wait.chain
 	initWormholeMail(am, from, wormhole)
 
 	var ok bool
@@ -433,6 +438,7 @@ func (a *BaseAtomos) PushWormholeMailAndWaitReply(from ID, wormhole BaseAtomosWo
 		ok = a.mailbox.pushTail(am.mail)
 	}
 	if !ok {
+		releaseMail(am.mail)
 		return NewErrorf(ErrCodeAtomosIsNotRunning, "Atomos is not running. from=(%s),wormhole=(%v)", from, wormhole).AddStack(nil)
 	}
 	_, ierr := am.waitReply(a, helper)
@@ -490,6 +496,10 @@ func (a *BaseAtomos) onSyncMessaging(fromID ID, name string, handler MessageHand
 		}()
 		var herr error
 		out, herr = handler(fromID, a.instance, in)
+		if next, ok := herr.(*continuation); ok {
+			a.deferred = next
+			return
+		}
 		err = asError(herr)
 		if err != nil {
 			err = err.AddStack(nil)
@@ -531,6 +541,10 @@ func (a *BaseAtomos) onAsyncMessaging(fromID, toID ID, name string, handler Mess
 		}()
 		var herr error
 		out, herr = handler(fromID, a.instance, in)
+		if next, ok := herr.(*continuation); ok {
+			a.deferred = next
+			return
+		}
 		err = asError(herr)
 		if err != nil {
 			err = err.AddStack(nil)
@@ -540,6 +554,15 @@ func (a *BaseAtomos) onAsyncMessaging(fromID, toID ID, name string, handler Mess
 	if intErr != nil {
 		a.log.coreFatal("BaseAtomos: onAsyncMessaging caller ID invalid, reply dropped. err=(%v)", intErr)
 	} else {
+		if next := a.deferred; next != nil {
+			a.deferred = nil
+			a.startContinuation(next, func(out proto.Message, e *Error) {
+				if asyncID != 0 {
+					fromInternal.asyncCallback(toID, name, startupID, asyncID, out, errOrNil(e))
+				}
+			})
+			return
+		}
 		fromInternal.asyncCallback(toID, name, startupID, asyncID, out, errOrNil(err))
 	}
 }
@@ -551,6 +574,9 @@ func (a *BaseAtomos) onAsyncMessagingCallback(asyncID uint64, in proto.Message, 
 	}
 	handler := a.asyncPop(asyncID)
 	if handler == nil {
+		if asyncID&continuationBit != 0 {
+			return
+		}
 		// instance 为当前实例 id：与 asyncSet 日志中的注册实例比对，
 		// 不一致即说明回复落到了同名的新实例（注册实例已换代或已死）。
 		a.Log().Error("BaseAtomos: onAsyncMessagingCallback handler not found. asyncID=(%d),instance=(%d),in=(%v),err=(%v)", asyncID, a.instanceID, in, err)
@@ -561,6 +587,10 @@ func (a *BaseAtomos) onAsyncMessagingCallback(asyncID uint64, in proto.Message, 
 }
 
 func (a *BaseAtomos) asyncSet(callback func(out proto.Message, err error)) (startupID, callbackID uint64) {
+	return a.registerCallback(callback, 0)
+}
+
+func (a *BaseAtomos) registerCallback(callback func(out proto.Message, err error), flag uint64) (uint64, uint64) {
 	// state 在 mailbox 锁内快照,避免与 setStopping/setHalted 的加锁写构成数据竞争
 	state := a.GetState()
 	a.asyncCallMutex.Lock()
@@ -572,7 +602,7 @@ func (a *BaseAtomos) asyncSet(callback func(out proto.Message, err error)) (star
 		return a.process.startupID, 0
 	}
 	a.asyncCallbackID += 1
-	asyncID := a.asyncCallbackID
+	asyncID := a.asyncCallbackID | flag
 	a.asyncCallbackMap[asyncID] = asyncCallbackWrap{
 		fn:  callback,
 		now: time.Now(),
@@ -710,14 +740,33 @@ func (a *BaseAtomos) setSpawnWaiting() {
 func (a *BaseAtomos) setBusy(message string, arg proto.Message) {
 	a.mailbox.mutex.Lock()
 	defer a.mailbox.mutex.Unlock()
+	a.busySince = time.Now()
 	a.state = BaseAtomosBusy
 	a.mt.set(message, a.id, a.process, arg)
+	if d := a.process.watchdog; d > 0 {
+		started := a.busySince
+		a.watchdog = a.process.getClock().AfterFunc(d, func() {
+			a.mailbox.mutex.Lock()
+			if a.state != BaseAtomosBusy || a.busySince != started {
+				a.mailbox.mutex.Unlock()
+				return
+			}
+			a.quarantined = true
+			a.mailbox.mutex.Unlock()
+			a.process.onDeadlockEvent(&DeadlockEvent{Kind: DeadlockEventSlowHandler, Target: a.id.Info(), Name: message, Err: ErrHandlerBusy})
+		})
+	}
 }
 
 func (a *BaseAtomos) setWaiting(message string) {
 	a.mailbox.mutex.Lock()
 	defer a.mailbox.mutex.Unlock()
 	a.state = BaseAtomosWaiting
+	if a.watchdog != nil {
+		a.watchdog.Stop()
+		a.watchdog = nil
+	}
+	a.quarantined = false
 	a.mt.unset(message)
 }
 
@@ -763,6 +812,11 @@ func (a *BaseAtomos) setHalted(err *Error) {
 // Mailbox
 
 func (a *BaseAtomos) start(fn func() *Error, onReady ...func()) *Error {
+	wait, err := a.process.beginDependency(a.id, a.instanceID, "spawn", "Spawn")
+	if err != nil {
+		return err
+	}
+	defer wait.end()
 	return a.mailbox.start(fn, onReady...)
 }
 
@@ -852,6 +906,12 @@ func (a *BaseAtomos) rejectOwnedMail(am *baseAtomosMail, err *Error) {
 // Handle mailbox messages.
 func (a *BaseAtomos) mailboxOnReceive(mail *mail) {
 	am := unwrapBaseAtomosMail(mail)
+	if am.manager == nil {
+		a.turn.Add(1)
+	}
+	if am.waitID != "" {
+		a.process.pendingWaits.Delete(am.waitID)
+	}
 	if fenceErr := a.process.lifecycle.authorize(a.id); fenceErr != nil {
 		a.rejectOwnedMail(am, fenceErr)
 		return
@@ -864,7 +924,17 @@ func (a *BaseAtomos) mailboxOnReceive(mail *mail) {
 	case BaseAtomosMailSync:
 		{
 			a.setBusy(am.name, am.arg)
-			defer a.setWaiting(am.name)
+			// Publish the end of a quarantined turn before waking its caller.
+			replied := false
+			defer func() {
+				if !replied {
+					a.setWaiting(am.name)
+				}
+			}()
+			if am.manager != nil {
+				a.manage(am.manager)
+				return
+			}
 			if am.waitChain != nil {
 				// While this (remote-originated or chain-carrying) sync mail
 				// executes, expose its chain as the mailbox goroutine's
@@ -874,9 +944,16 @@ func (a *BaseAtomos) mailboxOnReceive(mail *mail) {
 			}
 
 			resp, err := a.holder.onSyncMessaging(am.from, am.name, am.arg)
+			if next := a.deferred; next != nil {
+				a.deferred = nil
+				a.startContinuation(next, am.sendReply)
+				return
+			}
 			if resp != nil {
 				resp = proto.Clone(resp)
 			}
+			replied = true
+			a.setWaiting(am.name)
 			am.sendReply(resp, err)
 			// Mail dealloc in AtomCore.pushMessageMail.
 		}
@@ -1117,6 +1194,7 @@ type baseAtomosHelper struct {
 	// sync call (internal arg; not recorded in fields — it is runtime
 	// metadata, not a user argument).
 	waitChain []string
+	incoming  string
 }
 
 type baseAtomosExtInvalidArg struct {
@@ -1186,9 +1264,9 @@ func createBaseAtomosHelper(mailType BaseAtomosMailType, ext []ArgsForBaseAtomos
 			} else {
 				switch arg := v.(type) {
 				case argBaseAtomosWaitChain:
-					helper.waitChain = arg.chain
+					helper.waitChain, helper.incoming = arg.chain, arg.incoming
 				case *argBaseAtomosWaitChain:
-					helper.waitChain = arg.chain
+					helper.waitChain, helper.incoming = arg.chain, arg.incoming
 				default:
 					helper.addInvalidArg(i, v, "WaitChain argument type is invalid")
 					continue

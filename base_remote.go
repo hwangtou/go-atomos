@@ -8,6 +8,7 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 )
@@ -211,19 +212,17 @@ func (a *BaseRemote) PushSyncMessage(from ID, name string, in proto.Message, ext
 			return nil, NewErrorf(ErrCodeCosmosRemoteRequestInvalid, "BaseRemote: SyncMessagingByName arg error. err=(%v)", er).AddStack(nil)
 		}
 	}
-	// Cross-node wait chain: the ambient chain of the executing goroutine
-	// (set while a chain-carrying sync mail runs on it) plus this caller's
-	// identity. The receiving node rejects the call immediately if the chain
-	// already contains the target — a cross-node sync cycle. Purely local
-	// cycles are caught by the process wait-graph and never reach here.
-	chain := a.cosmos.process.currentSyncChain(getGoID())
-	who := from.GetIDInfo()
-	outChain := make([]string, 0, len(chain)+1)
-	outChain = append(outChain, chain...)
-	outChain = append(outChain, syncChainLink(who))
-
-	waitKey := a.cosmos.process.beginSyncWait(who)
-	defer a.cosmos.process.endSyncWait(waitKey)
+	// A returning chain triggers a live probe. Only the mailbox executing
+	// this call contributes a wait, regardless of the supplied caller ID.
+	wait, fail := a.cosmos.process.beginDependency(a.info, 0, "remote", name)
+	if fail != nil {
+		return nil, fail
+	}
+	defer wait.end()
+	outChain := wait.chain
+	if wait.token != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, waitHeader, wait.token)
+	}
 	rsp, er := client.SyncMessagingByName(ctx, &CosmosRemoteSyncMessagingByNameReq{
 		CallerId:   from.GetIDInfo(),
 		To:         a.info,

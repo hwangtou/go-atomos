@@ -100,6 +100,7 @@ const (
 	ErrCodeAsyncRetryQueueFull           int64 = 5009
 	ErrCodeAsyncDuplicateMessage         int64 = 5010
 	ErrCodeAsyncRetryUnavailable         int64 = 5011
+	ErrCodeHandlerBusy                   int64 = 5012
 
 	// Cluster and distributed lifecycle.
 
