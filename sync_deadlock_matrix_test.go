@@ -388,14 +388,21 @@ func TestDeadlockMatrix_CrossNodeSimultaneous(t *testing.T) {
 	implB.greetingGate = gateB
 	implA.greetingNotify = make(chan struct{}, 1)
 	implB.greetingNotify = make(chan struct{}, 1)
+	// Keep both handlers busy until both inner calls finish. Otherwise
+	// the first timeout frees a mailbox to serve the other call successfully.
+	bothFinished := make(chan struct{})
+	releaseHandlers := sync.OnceFunc(func() { close(bothFinished) })
+	defer releaseHandlers()
 	implA.remoteHook = func(self AtomSelfID) *Error {
 		e := remoteCall(srcToTarget, atomB, self)
 		errA <- errOrNil(e)
+		<-bothFinished
 		return e
 	}
 	implB.remoteHook = func(self AtomSelfID) *Error {
 		e := remoteCall(tgtToSource, atomA, self)
 		errB <- errOrNil(e)
+		<-bothFinished
 		return e
 	}
 
@@ -441,6 +448,7 @@ func TestDeadlockMatrix_CrossNodeSimultaneous(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > 3*time.Second {
 		t.Fatalf("both sides should unbind via deadline quickly, took %v", elapsed)
 	}
+	releaseHandlers()
 	for range 2 {
 		select {
 		case <-replies:

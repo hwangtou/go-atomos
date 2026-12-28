@@ -156,6 +156,19 @@ func TestBaseAtomosSyncResponseIsCloned(t *testing.T) {
 	}
 }
 
+// A reply or callback may wake the test before mailboxOnReceive's
+// deferred setWaiting runs. Only Busy is a valid intermediate state.
+func waitForMailboxWaiting(t *testing.T, a *BaseAtomos) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for state := a.GetState(); state != BaseAtomosWaiting; state = a.GetState() {
+		if state != BaseAtomosBusy || time.Now().After(deadline) {
+			t.Fatalf("state = %v, want Waiting", state)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 func TestBaseAtomosSyncHandlerError(t *testing.T) {
 	holder, _ := newBaseAtomosBehaviorForTest(t)
 	holder.syncHandler = func(ID, Atomos, proto.Message) (proto.Message, error) {
@@ -169,9 +182,7 @@ func TestBaseAtomosSyncHandlerError(t *testing.T) {
 	if CodeOf(err) != ErrCodeAtomNotImplemented {
 		t.Fatalf("error = %v, want ErrCodeAtomNotImplemented", err)
 	}
-	if holder.atomos.GetState() != BaseAtomosWaiting {
-		t.Fatalf("state = %v, want Waiting", holder.atomos.GetState())
-	}
+	waitForMailboxWaiting(t, holder.atomos)
 }
 
 func TestBaseAtomosSyncHandlerPanicRecovers(t *testing.T) {
@@ -255,9 +266,7 @@ func TestBaseAtomosAsyncHandlerPanicRecovers(t *testing.T) {
 		t.Fatal("MessageRecover was not called")
 	}
 	assertNoSecondBaseAtomosAsyncResult(t, results)
-	if holder.atomos.GetState() != BaseAtomosWaiting {
-		t.Fatalf("state = %v, want Waiting", holder.atomos.GetState())
-	}
+	waitForMailboxWaiting(t, holder.atomos)
 }
 
 func TestBaseAtomosWormhole(t *testing.T) {
@@ -315,9 +324,7 @@ func TestBaseAtomosTaskCallback(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("task callback recovery function was not executed")
 	}
-	if holder.atomos.GetState() != BaseAtomosWaiting {
-		t.Fatalf("state = %v, want Waiting", holder.atomos.GetState())
-	}
+	waitForMailboxWaiting(t, holder.atomos)
 }
 
 type baseAtomosTestWormhole struct {

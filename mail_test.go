@@ -252,9 +252,12 @@ func TestMailBox_GetNum_ConsumeSlow(t *testing.T) {
 		}
 		initMail(m, defaultMailID, i)
 		h.mb.pushTail(m)
+		// Snapshot before allowing mail zero to return. On the final Done
+		// the consumer can drain every remaining mail immediately.
+		queued := h.mb.getNum()
 		sendWait.Done()
-		if gap := int32(i+1) - int32(h.mb.getNum()); gap < 0 || gap > 1 {
-			t.Fatalf("TestMailBox_GetNum: GetNum returned wrong value. expect=(%d or %d) got=(%d)", i, i+1, h.mb.getNum())
+		if gap := int32(i+1) - int32(queued); gap < 0 || gap > 1 {
+			t.Fatalf("TestMailBox_GetNum: GetNum returned wrong value. expect=(%d or %d) got=(%d)", i, i+1, queued)
 		}
 	}
 	wg.Wait()
@@ -296,13 +299,9 @@ func TestMailBox_GetNum_ConsumeSlow(t *testing.T) {
 	}
 	errMu.Unlock()
 
-	// Check memory leak
-	<-time.After(time.Millisecond)
-	if getAllocMailDebugNum() > 0 {
-		t.Fatal("TestMailBox_GetNum: Memory leak detected, some mails are not released.", getAllocMailDebugNum())
-	}
-
-	<-time.After(time.Millisecond)
+	// The stop hook signals before the loop releases its remaining mail.
+	waitMailboxGoroutineExit(h.mb, time.Second)
+	waitAllocMailDebugZero(t, time.Second)
 }
 
 // Test for list correction in mailbox
@@ -1370,13 +1369,11 @@ func testMailBoxHelper(t *testing.T, n, waiters int) {
 	killMail.data = &mailExitCommand{}
 	h.mb.pushHead(killMail)
 	wg.Wait()
-	if h.mb.running {
+	waitMailboxGoroutineExit(h.mb, time.Second)
+	if h.mb.isRunning() {
 		t.Fatalf("TestMailBox_MailPool: Mailbox is still running after sending exit mail.")
 	}
-	<-time.After(time.Millisecond)
-	if getAllocMailDebugNum() != 0 {
-		t.Fatalf("TestMailBox_MailPool: Mail allocation tracking failed after mailbox stopped.")
-	}
+	waitAllocMailDebugZero(t, time.Second)
 }
 
 // Handler
