@@ -4,7 +4,6 @@ import (
 	"io"
 	"os"
 	"path"
-	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -169,75 +168,22 @@ func TestUtilFileEnsureDirectory(t *testing.T) {
 }
 
 func TestUtilFileGetDirectorySize(t *testing.T) {
-	type args struct {
-		dir string
-
-		prev, post func()
-	}
-	tests := []struct {
-		name  string
-		args  args
-		want  int64
-		want1 *Error
-	}{
-		{
-			name: "Test utilFileGetDirectorySize",
-			args: args{
-				dir: path.Join(os.TempDir(), "test"),
-				prev: func() {
-					if er := os.MkdirAll(path.Join(os.TempDir(), "test"), 0774); er != nil {
-						t.Errorf("utilFileGetDirectorySize() = %v, want %v", er, nil)
-					}
-				},
-				post: func() {
-					if er := os.RemoveAll(path.Join(os.TempDir(), "test")); er != nil {
-						t.Errorf("utilFileGetDirectorySize() = %v, want %v", er, nil)
-					}
-				},
-			},
-			want: 64,
-		},
-		{
-			name: "Test utilFileGetDirectorySize",
-			args: args{
-				dir: path.Join(os.TempDir(), "test"),
-				prev: func() {
-					if er := os.MkdirAll(path.Join(os.TempDir(), "test"), 0774); er != nil {
-						t.Errorf("utilFileGetDirectorySize() = %v, want %v", er, nil)
-					}
-					gen := newUtilStringRandomStringGenerator()
-					for i := 0; i < 10; i++ {
-						buf := []byte(gen.RandomString(1000))
-						if er := os.WriteFile(path.Join(os.TempDir(), "test", "test_"+strconv.Itoa(i)), buf, 0774); er != nil {
-							t.Errorf("utilFileGetDirectorySize() = %v, want %v", er, nil)
-						}
-					}
-				},
-				post: func() {
-					if er := os.RemoveAll(path.Join(os.TempDir(), "test")); er != nil {
-						t.Errorf("utilFileGetDirectorySize() = %v, want %v", er, nil)
-					}
-				},
-			},
-			want: 64 + (1000+32)*10,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if tt.args.prev != nil {
-				tt.args.prev()
+	for _, count := range []int{0, 10} {
+		t.Run(strconv.Itoa(count)+" files", func(t *testing.T) {
+			dir := t.TempDir()
+			for i := 0; i < count; i++ {
+				if err := os.WriteFile(path.Join(dir, strconv.Itoa(i)), make([]byte, 1000), 0600); err != nil {
+					t.Fatal(err)
+				}
 			}
-
-			got, got1 := utilFileGetDirectorySize(tt.args.dir)
-			if got != tt.want {
-				t.Errorf("utilFileGetDirectorySize() got = %v, want %v", got, tt.want)
+			info, err := os.Stat(dir)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(got1, tt.want1) {
-				t.Errorf("utilFileGetDirectorySize() got1 = %v, want %v", got1, tt.want1)
-			}
-
-			if tt.args.post != nil {
-				tt.args.post()
+			// Directory metadata size varies with the filesystem and entry count.
+			want := info.Size() + int64(count)*1000
+			if got, err := utilFileGetDirectorySize(dir); err != nil || got != want {
+				t.Fatalf("size = %d, err = %v, want %d", got, err, want)
 			}
 		})
 	}

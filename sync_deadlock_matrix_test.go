@@ -263,7 +263,7 @@ func TestDeadlockMatrix_AtomElementAtomRing(t *testing.T) {
 // A@src →(remote) B@tgt →(local) C@tgt →(remote) A@src. The wait chain rides
 // the local hop through the mail's ambient chain: immediate 84.
 func TestDeadlockMatrix_CrossNodeWithLocalHop(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 50800, "hopx_cosmos", "hopx_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "hopx_cosmos", "hopx_node")
 	defer cluster.close()
 
 	const (
@@ -344,7 +344,7 @@ func TestDeadlockMatrix_CrossNodeWithLocalHop(t *testing.T) {
 // sides. This is the documented limit of per-request chain propagation
 // (a global coordinator would be needed for these).
 func TestDeadlockMatrix_CrossNodeSimultaneous(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 50900, "xsim_cosmos", "xsim_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "xsim_cosmos", "xsim_node")
 	defer cluster.close()
 
 	const (
@@ -411,8 +411,17 @@ func TestDeadlockMatrix_CrossNodeSimultaneous(t *testing.T) {
 	defer genB.Release()
 
 	start := time.Now()
-	_ = genA.AsyncGreeting(cluster.sourceProcess.local, &ForTestGreetingI{Mode: 5}, func(*ForTestGreetingO, error) {})
-	_ = genB.AsyncGreeting(cluster.targetProcess.local, &ForTestGreetingI{Mode: 5}, func(*ForTestGreetingO, error) {})
+	// Inner RPC completion precedes callback delivery. Wait for both
+	// callbacks before closing the cluster and its receiving mailboxes.
+	replies := make(chan struct{}, 2)
+	reply := func(*ForTestGreetingO, error) { replies <- struct{}{} }
+	if err := genA.AsyncGreeting(cluster.sourceProcess.local, &ForTestGreetingI{Mode: 5}, reply); err != nil {
+		t.Fatal(err)
+	}
+	if err := genB.AsyncGreeting(cluster.targetProcess.local, &ForTestGreetingI{Mode: 5}, reply); err != nil {
+		close(gateA)
+		t.Fatal(err)
+	}
 	<-implA.greetingNotify
 	<-implB.greetingNotify
 	close(gateA)
@@ -431,6 +440,13 @@ func TestDeadlockMatrix_CrossNodeSimultaneous(t *testing.T) {
 	}
 	if elapsed := time.Since(start); elapsed > 3*time.Second {
 		t.Fatalf("both sides should unbind via deadline quickly, took %v", elapsed)
+	}
+	for range 2 {
+		select {
+		case <-replies:
+		case <-time.After(4 * time.Second):
+			t.Fatal("async reply missing after remote call completed")
+		}
 	}
 	for name, e := range map[string]error{"A": innerA, "B": innerB} {
 		if e == nil {

@@ -66,7 +66,7 @@ func TestRuntimeReviewSyncChainLinkAndWaitLifecycle(t *testing.T) {
 }
 
 func TestRuntimeReviewSyncChainIncludesLocalIntermediate(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 51000, "runtime_review_chain", "runtime_review_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "runtime_review_chain", "runtime_review_node")
 	defer cluster.close()
 
 	const (

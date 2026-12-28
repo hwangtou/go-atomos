@@ -87,7 +87,7 @@ type testCluster struct {
 	targetServer  *grpc.Server
 }
 
-func newTestCosmosProcessSimulateCluster(t *testing.T, basePort int, cosmosName, cosmosNodePrefix string) *testCluster {
+func newTestCosmosProcessSimulateCluster(t *testing.T, cosmosName, cosmosNodePrefix string) *testCluster {
 	tc := &testCluster{
 		t: t,
 	}
@@ -97,9 +97,8 @@ func newTestCosmosProcessSimulateCluster(t *testing.T, basePort int, cosmosName,
 	// the leaked mailbox/logging goroutines keep calling t.Log after the test
 	// finished, which the race detector flags against tRunner teardown.
 	t.Cleanup(tc.close)
-	tc.sourcePort = basePort
 	tc.sourceProcess = newTestCosmosProcessAsClusterNode(t, cosmosName, cosmosNodePrefix+"_source")
-	tc.sourceServer = tc.newTestGRPCServer(tc.sourceProcess, tc.sourcePort)
+	tc.sourceServer, tc.sourcePort = tc.newTestGRPCServer(tc.sourceProcess)
 	tc.sourceProcess.cluster.remoteCosmos[cosmosNodePrefix+"_target"] = newCosmosRemoteFromNodeInfo(tc.sourceProcess, &CosmosNodeVersionInfo{
 		Node:    "",
 		Address: "",
@@ -119,9 +118,8 @@ func newTestCosmosProcessSimulateCluster(t *testing.T, basePort int, cosmosName,
 		},
 	})
 
-	tc.targetPort = basePort + 1
 	tc.targetProcess = newTestCosmosProcessAsClusterNode(t, cosmosName, cosmosNodePrefix+"_target")
-	tc.targetServer = tc.newTestGRPCServer(tc.targetProcess, tc.targetPort)
+	tc.targetServer, tc.targetPort = tc.newTestGRPCServer(tc.targetProcess)
 	tc.targetProcess.cluster.remoteCosmos[cosmosNodePrefix+"_source"] = newCosmosRemoteFromNodeInfo(tc.targetProcess, &CosmosNodeVersionInfo{
 		Id: &IDInfo{
 			Type:   IDType_Cosmos,
@@ -138,7 +136,7 @@ func newTestCosmosProcessSimulateCluster(t *testing.T, basePort int, cosmosName,
 	// up (or fails fast), so every subsequent RPC in the test starts from a
 	// ready connection. (NewClient remains correct for production.)
 	dialCtx, dialCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	sourceConn, er := grpc.DialContext(dialCtx, fmt.Sprintf(":%d", tc.targetPort), dialOption, grpc.WithBlock())
+	sourceConn, er := grpc.DialContext(dialCtx, fmt.Sprintf("127.0.0.1:%d", tc.targetPort), dialOption, grpc.WithBlock())
 	dialCancel()
 	if er != nil {
 		t.Fatalf("Failed to dial source→target :%d: %v", tc.targetPort, er)
@@ -172,7 +170,7 @@ func newTestCosmosProcessSimulateCluster(t *testing.T, basePort int, cosmosName,
 
 	dialOption = grpc.WithTransportCredentials(insecure.NewCredentials())
 	dialCtx2, dialCancel2 := context.WithTimeout(context.Background(), 5*time.Second)
-	targetConn, er := grpc.DialContext(dialCtx2, fmt.Sprintf(":%d", tc.sourcePort), dialOption, grpc.WithBlock())
+	targetConn, er := grpc.DialContext(dialCtx2, fmt.Sprintf("127.0.0.1:%d", tc.sourcePort), dialOption, grpc.WithBlock())
 	dialCancel2()
 	if er != nil {
 		t.Fatalf("Failed to dial target→source :%d: %v", tc.sourcePort, er)
@@ -229,8 +227,10 @@ func (tc *testCluster) close() {
 	}
 }
 
-func (tc *testCluster) newTestGRPCServer(process *CosmosProcess, port int) *grpc.Server {
-	listener, er := net.Listen("tcp", fmt.Sprintf(":%d", port))
+func (tc *testCluster) newTestGRPCServer(process *CosmosProcess) (*grpc.Server, int) {
+	// Keep the listener open from allocation through Serve so concurrent
+	// suites cannot reserve the same port.
+	listener, er := net.Listen("tcp", "127.0.0.1:0")
 	if er != nil {
 		tc.t.Fatalf("CosmosProcess: gRPC server listen failed. err=(%v)", er)
 	}
@@ -247,5 +247,5 @@ func (tc *testCluster) newTestGRPCServer(process *CosmosProcess, port int) *grpc
 			tc.t.Fatalf("CosmosProcess: gRPC server serve failed. err=(%v)", err)
 		}
 	}()
-	return svr
+	return svr, listener.Addr().(*net.TCPAddr).Port
 }

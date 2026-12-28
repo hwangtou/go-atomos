@@ -1,7 +1,6 @@
 package atomos
 
 import (
-	"log"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -588,7 +587,7 @@ func TestAtomosTaskManager_AddToQueue_KillInMid(t *testing.T) {
 
 	t.Log("Adding kill mail to mailbox.")
 	if ok := at.atomos.mailbox.pushHead(m); !ok {
-		log.Fatal("Failed to push kill mail to mailbox.")
+		t.Fatal("Failed to push kill mail to mailbox.")
 	}
 
 	wait.Wait()

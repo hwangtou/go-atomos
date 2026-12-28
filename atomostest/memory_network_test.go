@@ -54,6 +54,10 @@ func newMemoryClusterFixture(t *testing.T, cosmos string) *memoryClusterFixture 
 		homeName: nodes[homeIndex], remoteName: nodes[1-homeIndex],
 	}
 	AwaitElementOnNode(t, fixture.remote, clusterElem, fixture.homeName, 5*time.Second)
+	// Controlled RPCs resolve the caller in the opposite direction too.
+	Eventually(t, 5*time.Second, 10*time.Millisecond, func() bool {
+		return fixture.home.Self().GetCosmosNode(fixture.remoteName) != nil
+	}, "home node did not discover caller %q", fixture.remoteName)
 	return fixture
 }
 

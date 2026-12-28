@@ -16,7 +16,7 @@ import (
 // ErrIDFirstSyncCallDeadlock, while a chain not containing the target
 // dispatches normally.
 func TestDeadlock_CrossNodeServiceCheck(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 50400, "cross_cosmos", "cross_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "cross_cosmos", "cross_node")
 	defer cluster.close()
 
 	client := cluster.sourceProcess.cluster.remoteCosmos["cross_node_target"].current.client
@@ -102,7 +102,7 @@ func TestDeadlock_CrossNodeServiceCheck(t *testing.T) {
 // the source node's service entry rejects the closing call immediately with
 // ErrIDFirstSyncCallDeadlock, which travels back and unblocks the whole chain.
 func TestDeadlock_CrossNodeCycle(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 50500, "xnode_cosmos", "xnode_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "xnode_cosmos", "xnode_node")
 	defer cluster.close()
 
 	const (

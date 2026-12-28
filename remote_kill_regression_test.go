@@ -8,7 +8,7 @@ import (
 )
 
 func TestRemoteTryKillingRespondsAndStopsDebugServer(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 56100, "remote_kill_review", "remote_kill_review_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "remote_kill_review", "remote_kill_review_node")
 	defer cluster.close()
 
 	target := cluster.targetProcess
@@ -58,7 +58,7 @@ func TestRemoteTryKillingRespondsAndStopsDebugServer(t *testing.T) {
 }
 
 func TestRemoteKillAtomRejectsStaleInstance(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 51200, "remote_kill_stale", "remote_kill_stale_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "remote_kill_stale", "remote_kill_stale_node")
 	defer cluster.close()
 
 	target := cluster.targetProcess

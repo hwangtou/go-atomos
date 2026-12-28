@@ -14,7 +14,7 @@ import (
 // AtomRemote 应记住创建时的逻辑定位，current 切换后仍能路由到正确的旧版本。
 // 改造后本测试应通过（调用成功而非 ErrAtomNotExists）。
 func TestIDRouting_CurrentSwitchBreaksExistingCalls(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 50200, "route_cosmos", "route_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "route_cosmos", "route_node")
 	defer cluster.close()
 
 	targetNodeName := "route_node_target"
@@ -98,7 +98,7 @@ func TestIDRouting_CurrentSwitchBreaksExistingCalls(t *testing.T) {
 // invalidation behavior. current and pinned intentionally share the closed
 // connection, so this fixture does not claim recovery to a new version.
 func TestBaseRemote_PinnedConnClearedAfterShutdown(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 50300, "failover_cosmos", "failover_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "failover_cosmos", "failover_node")
 	defer cluster.close()
 
 	targetNodeName := "failover_node_target"
@@ -224,7 +224,7 @@ func TestDrain_RefreshBypassesDrainingVersion(t *testing.T) {
 // routing metadata does not break an existing pinned call. This fixture has no
 // second Started version and does not assert new-traffic failover.
 func TestDrain_ExistingCallsSurviveRoutingMetadataChange(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 50400, "ed_cosmos", "ed_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "ed_cosmos", "ed_node")
 	defer cluster.close()
 
 	targetNodeName := "ed_node_target"
@@ -284,7 +284,7 @@ func TestDrain_ExistingCallsSurviveRoutingMetadataChange(t *testing.T) {
 // 节点也必须在本地拒绝新的 SpawnAtom，否则存量永远不归零、drain 卡死到
 // deadline 强杀在途 atom。
 func TestDrain_SpawnRejectedWhenDraining(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 50600, "dr_cosmos", "dr_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "dr_cosmos", "dr_node")
 	defer cluster.close()
 
 	targetNodeName := "dr_node_target"

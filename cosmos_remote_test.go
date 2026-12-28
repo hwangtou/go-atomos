@@ -17,7 +17,7 @@ import (
 )
 
 func TestCosmosRemote_LifeCycle(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 50100, "test_cosmos", "test_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "test_cosmos", "test_node")
 	defer cluster.close()
 
 	client := cluster.sourceProcess.cluster.remoteCosmos["test_node_target"].current.client
@@ -145,7 +145,7 @@ func TestCosmosRemote_LifeCycle(t *testing.T) {
 }
 
 func TestCosmosRemote_CallClassErrorStatusContract(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 36400, "test_cosmos", "status_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "test_cosmos", "status_node")
 	defer cluster.close()
 	cli := NewAtomosRemoteServiceClient(cluster.sourceProcess.cluster.remoteCosmos["status_node_target"].current.client)
 
@@ -300,7 +300,7 @@ func TestCosmosRemote_ManagementErrorsKeepTransportOK(t *testing.T) {
 }
 
 func TestCosmosRemote_UnknownCallerUsesOpaqueID(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 36300, "test_cosmos", "opaque_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "test_cosmos", "opaque_node")
 	defer cluster.close()
 
 	client := cluster.sourceProcess.cluster.remoteCosmos["opaque_node_target"].current.client
@@ -405,7 +405,7 @@ func toAnyPb(t *testing.T, msg proto.Message) *anypb.Any {
 // when it next calls, because the live instance's instance_id changed. Rebinding
 // (re-GetAtomID) yields the new instance_id and succeeds.
 func TestCosmosRemote_InstanceMismatchOnRespawn(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 50200, "test_cosmos", "mm_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "test_cosmos", "mm_node")
 	defer cluster.close()
 
 	client := cluster.sourceProcess.cluster.remoteCosmos["mm_node_target"].current.client
@@ -500,7 +500,7 @@ func TestCosmosRemote_InstanceMismatchOnRespawn(t *testing.T) {
 // TestCosmosRemote_InstanceIDZeroRejected covers the strict policy: a remote
 // call whose To.InstanceId is 0 must be rejected (legacy/unset client).
 func TestCosmosRemote_InstanceIDZeroRejected(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 50300, "test_cosmos", "zr_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "test_cosmos", "zr_node")
 	defer cluster.close()
 
 	client := cluster.sourceProcess.cluster.remoteCosmos["zr_node_target"].current.client
@@ -804,11 +804,10 @@ func TestCosmosRemote_AddressReuseDetectsNewGeneration(t *testing.T) {
 }
 
 // newDeathWatchTestRemote builds a *CosmosRemote with one populated version,
-// for unit-testing DeathWatch without a live etcd/gRPC round-trip. basePort must
-// be unique per test to avoid gRPC port conflicts when tests run together.
-func newDeathWatchTestRemote(t *testing.T, basePort int) (*CosmosRemote, string) {
+// for unit-testing DeathWatch without a live etcd/gRPC round-trip.
+func newDeathWatchTestRemote(t *testing.T) (*CosmosRemote, string) {
 	t.Helper()
-	cluster := newTestCosmosProcessSimulateCluster(t, basePort, "test_cosmos", "dw_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "test_cosmos", "dw_node")
 	remote := cluster.sourceProcess.cluster.remoteCosmos["dw_node_target"]
 	if remote == nil {
 		t.Fatal("remoteCosmos target is nil")
@@ -829,7 +828,7 @@ func newDeathWatchTestRemote(t *testing.T, basePort int) (*CosmosRemote, string)
 // TestDeathWatch_FiresOnVersionDelete covers M5-1: a registered DeathWatch
 // callback fires (asynchronously) when the watched node's version is deleted.
 func TestDeathWatch_FiresOnVersionDelete(t *testing.T) {
-	remote, versionKey := newDeathWatchTestRemote(t, 50700)
+	remote, versionKey := newDeathWatchTestRemote(t)
 
 	done := make(chan NodeDeathEvent, 1)
 	cancel := remote.AddDeathWatch(func(ev NodeDeathEvent) {
@@ -854,7 +853,7 @@ func TestDeathWatch_FiresOnVersionDelete(t *testing.T) {
 
 // TestDeathWatch_CancelDetaches verifies the cancel func detaches the watcher.
 func TestDeathWatch_CancelDetaches(t *testing.T) {
-	remote, versionKey := newDeathWatchTestRemote(t, 50800)
+	remote, versionKey := newDeathWatchTestRemote(t)
 
 	done := make(chan NodeDeathEvent, 1)
 	cancel := remote.AddDeathWatch(func(ev NodeDeathEvent) {
@@ -876,7 +875,7 @@ func TestDeathWatch_CancelDetaches(t *testing.T) {
 // TestDeathWatch_MultipleWatchers verifies all registered watchers fire, and a
 // canceled one does not while others still do.
 func TestDeathWatch_MultipleWatchers(t *testing.T) {
-	remote, versionKey := newDeathWatchTestRemote(t, 50900)
+	remote, versionKey := newDeathWatchTestRemote(t)
 
 	done1 := make(chan NodeDeathEvent, 1)
 	done2 := make(chan NodeDeathEvent, 1)
@@ -917,11 +916,9 @@ func TestDeathWatch_MultipleWatchers(t *testing.T) {
 // contract (remote IDs return a nil tracker; Release is a nil-safe no-op).
 //
 // Uses newTestCosmosProcessSimulateCluster (no etcd; hand-wired gRPC between
-// two real CosmosProcess nodes). basePort 36100 is chosen outside Windows'
-// dynamic excluded port ranges (e.g. 50000-50059, 50627-50726) so the test is
-// not environment-flaky like the fixed-:50700 tests on this host.
+// two real CosmosProcess nodes on ephemeral loopback ports).
 func TestCosmosRemote_CosmosLayerSpawnAndGet(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 36100, "test_cosmos", "rc_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "test_cosmos", "rc_node")
 	defer cluster.close()
 
 	// sourceToTarget is the *CosmosRemote the source node uses to reach the
@@ -942,7 +939,7 @@ func TestCosmosRemote_CosmosLayerSpawnAndGet(t *testing.T) {
 		return invoker(ctx, method, req, reply, conn, opts...)
 	}
 	dialCtx, dialCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	conn, err := grpc.DialContext(dialCtx, fmt.Sprintf(":%d", cluster.targetPort),
+	conn, err := grpc.DialContext(dialCtx, fmt.Sprintf("127.0.0.1:%d", cluster.targetPort),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithBlock(),
 		grpc.WithUnaryInterceptor(interceptor),
@@ -1023,7 +1020,7 @@ func TestCosmosRemote_CosmosLayerSpawnAndGet(t *testing.T) {
 }
 
 func TestCosmosRemoteStateResolutionErrorIsInvalid(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 36200, "state_cosmos", "state_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "state_cosmos", "state_node")
 	defer cluster.close()
 
 	caller := cluster.sourceProcess.local

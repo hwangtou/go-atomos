@@ -9,7 +9,7 @@ import (
 // target gRPC server makes the next call fail within its deadline rather than
 // panic or block indefinitely.
 func TestRemoteCall_ServerStopReturnsBoundedError(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 50600, "chaos_cosmos", "chaos_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "chaos_cosmos", "chaos_node")
 	defer cluster.close()
 
 	targetNodeName := "chaos_node_target"
@@ -78,7 +78,7 @@ func TestRemoteCall_ServerStopReturnsBoundedError(t *testing.T) {
 // TestAtomSpawnAdmission_InternalDrainTransition exercises the internal
 // admission flags directly. It is not a public CancelDrain API test.
 func TestAtomSpawnAdmission_InternalDrainTransition(t *testing.T) {
-	cluster := newTestCosmosProcessSimulateCluster(t, 50700, "recover_cosmos", "recover_node")
+	cluster := newTestCosmosProcessSimulateCluster(t, "recover_cosmos", "recover_node")
 	defer cluster.close()
 
 	targetNodeName := "recover_node_target"
