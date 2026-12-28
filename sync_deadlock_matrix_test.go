@@ -561,7 +561,9 @@ func TestDeadlockMatrix_WormholeCycle(t *testing.T) {
 				return asError(e).AddStack(self)
 			}
 			defer idB.Release()
-			if e := idB.SendWormhole(self, matrixWormhole{}, ArgBaseAtomosTimeout(300*time.Millisecond)); e != nil {
+			// Keep A blocked until B's 300ms call expires. Equal deadlines let
+			// A resume first and service the callback that should time out.
+			if e := idB.SendWormhole(self, matrixWormhole{}, ArgBaseAtomosTimeout(1500*time.Millisecond)); e != nil {
 				return asError(e).AddStack(self)
 			}
 			return nil
@@ -585,7 +587,7 @@ func TestDeadlockMatrix_WormholeCycle(t *testing.T) {
 		case <-time.After(3 * time.Second):
 			t.Fatal("B's AcceptWormhole did not unbind")
 		}
-		if bInnerErr == nil || CodeOf(bInnerErr) == ErrCodeIDFirstSyncCallDeadlock {
+		if CodeOf(bInnerErr) != ErrCodeAtomosPushTimeoutReject {
 			t.Fatalf("B's inner call should be a timeout error, got: %v", bInnerErr)
 		}
 		if elapsed > 2*time.Second {
