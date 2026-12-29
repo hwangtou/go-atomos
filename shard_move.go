@@ -429,7 +429,7 @@ func (m *lifecycleManager) transfer(ctx context.Context, v *clusterView, j *move
 		if err != nil {
 			return err
 		}
-		if entry == nil || entry.NextFence == ^uint64(0) {
+		if entry == nil || entry.NextFence == ^uint64(0) || entry.NextFence <= a.WriteFence {
 			return ErrStaleFence
 		}
 		key := m.recordKey(old.Element, old.Atom)

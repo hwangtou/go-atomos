@@ -243,6 +243,11 @@ func (m *lifecycleManager) loadRecord(element, atom string) (*AtomLifecycleRecor
 	if err != nil || !ok {
 		return nil, mod, err
 	}
+	// The first claim stores 2. A persisted zero is not a fresh record.
+	if record.Element != element || record.Atom != atom || record.NextFence < 2 ||
+		record.NextFence <= record.TerminalId.GetFence() {
+		return nil, mod, NewError(ErrCodeStorageDataCorrupted, "lifecycle: invalid actor generation record")
+	}
 	return record, mod, nil
 }
 

@@ -113,7 +113,7 @@ func (m *lifecycleManager) recoverSpawnClaim(operationID, fingerprint string, ki
 		if readErr != nil {
 			return nil, readErr
 		}
-		if record == nil || recordMod != ownerMod || record.NextFence == 0 {
+		if record == nil || recordMod != ownerMod || record.NextFence <= id.Fence {
 			return nil, lifecycleError(operationID, ErrCodeOwnershipLost, "lifecycle: persistence generation changed")
 		}
 		writeFence = record.NextFence - 1
@@ -182,6 +182,9 @@ func (m *lifecycleManager) claimSpawn(ctx context.Context, operationID, fingerpr
 				return nil, lifecycleError(operationID, ErrCodeStaleFence, "lifecycle: takeover previous_id does not match current owner")
 			}
 		}
+		if takeover && (record == nil || record.NextFence <= previous.Fence) {
+			return nil, lifecycleError(operationID, ErrCodeStaleFence, "lifecycle: missing or regressed takeover generation")
+		}
 		previousOperation := owner.GetOperationId()
 		var checks []clientv3.Cmp
 		var writes []EtcdOp
@@ -218,6 +221,10 @@ func (m *lifecycleManager) claimSpawn(ctx context.Context, operationID, fingerpr
 		// The routing fence is shared for the life of a shard. Persistence
 		// needs a distinct, increasing token for every activation of this name.
 		writeFence := max(fence, record.NextFence)
+		// Reserve a representable successor before publishing any ownership.
+		if writeFence == ^uint64(0) {
+			return nil, lifecycleError(operationID, ErrCodeStaleFence, "lifecycle: actor generation exhausted")
+		}
 		record.NextFence = writeFence + 1
 		operation := &AtomOperationRecord{Operation: op, Result: &AtomControlResult{OperationId: operationID, Id: atomID, Ownership: ownership, Operation: op}}
 		recordBuf, err := lifecycleBytes(record)
@@ -609,6 +616,14 @@ func (m *lifecycleManager) halt(ctx context.Context, callerID ID, id *IDInfo, op
 		if owner.Ownership.Id.InstanceId != id.InstanceId {
 			return nil, lifecycleError(operationID, ErrCodeAtomInstanceMismatch, "lifecycle: halt instance mismatch")
 		}
+		// Do not stop the mailbox if its persistent counter cannot be trusted.
+		record, recordMod, readErr := m.loadRecord(id.Element, id.Atom)
+		if readErr != nil {
+			return nil, readErr
+		}
+		if record == nil || record.NextFence <= id.Fence {
+			return nil, lifecycleError(operationID, ErrCodeStorageDataCorrupted, "lifecycle: missing or regressed halt generation")
+		}
 		op := newOperationInfo(m.process.getClock().Now(), operationID, AtomOperationKind_AtomOperationKindHalt, fingerprint, id)
 		ownership := proto.Clone(owner.Ownership).(*AtomOwnershipInfo)
 		ownership.State = AtomLifecycleState_AtomLifecycleStateStopping
@@ -623,6 +638,7 @@ func (m *lifecycleManager) halt(ctx context.Context, callerID ID, id *IDInfo, op
 			return nil, err
 		}
 		comparisons := []clientv3.Cmp{
+			sameMod(m.recordKey(id.Element, id.Atom), recordMod),
 			clientv3.Compare(clientv3.ModRevision(m.ownerKey(id.Element, id.Atom)), "=", ownerMod),
 			clientv3.Compare(clientv3.Version(m.operationKey(operationID)), "=", 0),
 		}
@@ -774,8 +790,9 @@ func (m *lifecycleManager) finishHalt(operationID string, owner *AtomOwnershipRe
 	if err != nil {
 		return nil, err
 	}
-	if record == nil {
-		record = &AtomLifecycleRecord{Element: id.Element, Atom: id.Atom, NextFence: id.Fence + 1}
+	if record == nil || record.NextFence <= id.Fence {
+		// A routing fence alone cannot reconstruct an actor's persistence token.
+		return nil, lifecycleError(operationID, ErrCodeStorageDataCorrupted, "lifecycle: missing or regressed halt generation")
 	}
 	if businessErr == nil {
 		record.Terminal = AtomLifecycleState_AtomLifecycleStateHalted

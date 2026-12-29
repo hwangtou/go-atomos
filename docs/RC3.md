@@ -54,6 +54,12 @@ The older-backup subtest restores a second copy with ingress closed. It compares
 
 The initial snapshot assumes quiescent backups. Before rollout, verify the actual database roles, stale-write rejection, idempotency, checkpoint reconciliation, restore retention and generation high-water mark in the target environment. Never revert the generation along with an older backup. See [storage boundaries](RC2.md#restore-and-storage-boundaries). PostgreSQL and etcd have independent commit boundaries.
 
+### Generation integrity
+
+The first successful claim stores 2 as the next generation. A stored 0 or 1, a record for another actor or shard, a successor at or below the last acknowledged fence, or a missing record for an active halt requires investigation. A new claim must leave room for its successor in the unsigned 64-bit counter. The final value is reserved to signal exhaustion. A failed claim leaves the existing ownership and counter in place. A shard transfer also checks each actor’s write generation independently of the shard’s routing fence.
+
+On a rejected claim, keep traffic closed for the affected identity. Preserve the records, checkpoints and external writer history. Reconcile from a trusted generation record before retrying. Never clear or reset the counter. If no higher token exists, retire the identity through a controlled migration to a new storage namespace. A complete rollback of every copy of a counter cannot be detected from that counter alone.
+
 ## Concurrency and security
 
 ~~~sh

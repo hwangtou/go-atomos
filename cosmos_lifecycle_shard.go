@@ -43,6 +43,9 @@ func (m *lifecycleManager) loadShardRecord(shardID uint32) (*ShardLifecycleRecor
 	if err != nil || !ok {
 		return nil, mod, err
 	}
+	if record.ShardId != shardID || record.NextFence < 2 {
+		return nil, mod, NewError(ErrCodeStorageDataCorrupted, "lifecycle: invalid shard generation record")
+	}
 	return record, mod, nil
 }
 
@@ -121,10 +124,18 @@ func (m *lifecycleManager) prepareShardClaim(element, atom string, leaseID clien
 	if err != nil {
 		return nil, err
 	}
+	fence := uint64(1)
 	if record == nil {
+		if owner != nil || previous != nil {
+			return nil, NewError(ErrCodeStorageDataCorrupted, "lifecycle: missing shard generation record")
+		}
 		record = &ShardLifecycleRecord{ShardId: shardID}
+	} else {
+		fence = record.NextFence
+		if fence == ^uint64(0) || fence <= owner.GetFence() || fence <= previous.GetFence() {
+			return nil, NewError(ErrCodeStaleFence, "lifecycle: exhausted or regressed shard generation")
+		}
 	}
-	fence := max(uint64(1), record.NextFence, owner.GetFence()+1)
 	record.NextFence = fence + 1
 	newOwner := &ShardOwnershipRecord{ShardId: shardID, Fence: fence, StartupId: m.process.startupID, Node: m.process.local.GetNodeName(), LeaseId: int64(leaseID)}
 	recordBuf, err := lifecycleBytes(record)
