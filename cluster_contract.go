@@ -55,6 +55,10 @@ func (p *CosmosProcess) localContract() clusterContract {
 		if p.lifecycleMode == LifecycleModePerShardStrict {
 			c.Lifecycle = "per-shard-strict"
 			c.Required = append(c.Required, "shard-ownership-v1")
+			if r.placement != nil {
+				rules, _ := json.Marshal(r.placement.Rules)
+				c.Required = append(c.Required, fmt.Sprintf("managed-shards-v1-%x", sha256.Sum256(rules)))
+			}
 		}
 	}
 	return c

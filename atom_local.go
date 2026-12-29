@@ -4,6 +4,7 @@ import (
 	"container/list"
 	"context"
 	"runtime/debug"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -13,6 +14,7 @@ import (
 // The implementations of a local Atom type.
 
 type AtomLocal struct {
+	retired    atomic.Bool
 	writeFence uint64 // allocated per activation, independent of the shared shard fence
 	// 对目前ElementLocal实例的引用。
 	// 具体指向的ElementLocal对象对AtomLocal是只读的，因此对其所有的操作都需要加上读锁。
@@ -351,7 +353,7 @@ func (a *AtomLocal) onStopping(from ID, cancelled []uint64) (err *Error) {
 		a.element.elementAtomStopping(a)
 	}()
 	save, data = a.atomos.GetInstance().Halt(from, cancelled)
-	if !save {
+	if !save || a.retired.Load() {
 		return nil
 	}
 
@@ -377,6 +379,9 @@ func (a *AtomLocal) onStopping(from ID, cancelled []uint64) (err *Error) {
 	if fenced, ok := atomPersistence.(FencedAtomAutoData); ok && a.atomos.id.Incarnation != 0 && a.atomos.id.Fence != 0 {
 		err = asError(fenced.SetAtomDataAtFence(a.atomos.id.Atom, data, a.atomos.id.Incarnation, max(a.writeFence, a.atomos.id.Fence)))
 	} else {
+		if a.atomos.process.lifecycle.managed() {
+			return NewError(ErrCodeFencingRequired, "managed actors require fenced storage")
+		}
 		err = asError(atomPersistence.SetAtomData(a.atomos.id.Atom, data))
 	}
 	if err != nil {

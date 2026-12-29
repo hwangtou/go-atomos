@@ -362,7 +362,8 @@ func (c *CosmosLocal) getGlobalElement(elemName, atomName string) (Element, *Err
 		return c.getLocalElement(elemName)
 	}
 	router := c.runnable.mainRouter
-	if router == nil {
+	managed := atomName != "" && c.process.lifecycle.managed()
+	if router == nil && !managed {
 		e, err := c.getLocalElement(elemName)
 		if err != nil {
 			return nil, err.AddStack(c)
@@ -370,11 +371,24 @@ func (c *CosmosLocal) getGlobalElement(elemName, atomName string) (Element, *Err
 		return e, nil
 	}
 
-	nodeName, has := router.GetCosmosNodeName(c.GetNodeName(), elemName, atomName)
+	var nodeName string
+	has := true
+	if router != nil {
+		nodeName, has = router.GetCosmosNodeName(c.GetNodeName(), elemName, atomName)
+	}
 	if !has {
 		return nil, NewErrorf(ErrCodeElementNotFound, "Cosmos: GetCosmossNodeName failed. element=(%s),atomName=(%s)", elemName, atomName).AddStack(c)
 	}
 
+	if managed {
+		ctx, cancel := etcdContext()
+		defer cancel()
+		var failure *Error
+		nodeName, failure = c.process.lifecycle.place(ctx, elemName, atomName, nodeName)
+		if failure != nil {
+			return nil, failure
+		}
+	}
 	if nodeName == c.GetNodeName() {
 		e, err := c.getLocalElement(elemName)
 		if err != nil {

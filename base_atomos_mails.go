@@ -60,6 +60,7 @@ const (
 // Atomos Mail
 
 type baseAtomosMail struct {
+	barrier     func() *Error
 	finishAsync func()
 	ctx         context.Context
 	request     Execution

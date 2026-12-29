@@ -1,6 +1,7 @@
 package atomos
 
 import (
+	"crypto/sha256"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -72,6 +73,9 @@ func lifecycleStrictMode(mode LifecycleMode) bool {
 //		AddElementImplementationWithSpawn(myElementImpl)
 //	atomos.Run(runnable)
 type CosmosRunnable struct {
+	placement     *ShardPlacement
+	recovery      map[string]ActorRecovery
+	admins        map[[32]byte]string
 	limits        ResourceLimits
 	watchdog      time.Duration
 	editors       map[[32]byte]string
@@ -133,12 +137,21 @@ func (r *CosmosRunnable) Check() error {
 	if err := r.config.Check(); err != nil {
 		return asError(err).AddStack(nil)
 	}
+	// A shared secret would silently collapse the two management roles.
+	for hash := range r.admins {
+		if hash == sha256.Sum256([]byte(debugServerToken(r.config.Customize))) || r.editors[hash] != "" {
+			return NewError(ErrCodeCosmosConfigInvalid, "cluster administrator, viewer and editor secrets must differ")
+		}
+	}
 	// Implements
 	if r.implements == nil {
 		r.implements = map[string]*ElementImplementation{}
 	}
 	if cfg := r.config.EnableCluster; cfg != nil && cfg.Enable && !r.lifecycleModeSet {
 		return NewError(ErrCodeCosmosConfigInvalid, "Runnable: clustered nodes must call SetLifecycleMode explicitly")
+	}
+	if r.placement != nil && (r.placement.Capacity < 0 || r.lifecycleMode != LifecycleModePerShardStrict || r.config.EnableCluster == nil || !r.config.EnableCluster.Enable) {
+		return NewError(ErrCodeCosmosConfigInvalid, "managed placement requires a strict shard cluster and nonnegative capacity")
 	}
 	if r.lifecycleMode != LifecycleModeLegacyUnsafe && !lifecycleStrictMode(r.lifecycleMode) {
 		return NewError(ErrCodeCosmosConfigInvalid, "Runnable: unknown lifecycle mode")

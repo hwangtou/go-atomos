@@ -127,6 +127,9 @@ func (m *lifecycleManager) recoverSpawnClaim(operationID, fingerprint string, ki
 }
 
 func (m *lifecycleManager) claimSpawn(ctx context.Context, operationID, fingerprint string, kind AtomOperationKind, element, atom string, previous *IDInfo, takeover bool) (*lifecycleSpawnClaim, *Error) {
+	if m.managed() && takeover {
+		return nil, NewError(ErrCodeTakeoverRequired, "managed clusters require an approved shard move")
+	}
 	if !m.watchReady() {
 		return nil, NewError(ErrCodeOwnershipNotReady, "lifecycle: owner watch has not caught up")
 	}
@@ -241,6 +244,11 @@ func (m *lifecycleManager) claimSpawn(ctx context.Context, operationID, fingerpr
 			EtcdOpPut(ownerKey, ownerBuf, leaseID),
 			EtcdOpPut(opKey, opBuf, 0),
 		)
+		if m.managed() {
+			if e := m.guardPlacement(ctx, atomID, writeFence, &checks, &writes); e != nil {
+				return nil, e
+			}
+		}
 		rsp, er := m.process.cluster.etcdClient.Txn(ctx).If(checks...).Then(writes...).Commit()
 		if er != nil {
 			claim, recoverErr := m.recoverSpawnClaim(operationID, fingerprint, kind)
@@ -336,6 +344,14 @@ func (m *lifecycleManager) finishSpawn(operationID string, claim *lifecycleSpawn
 	if m.perShard() {
 		comparisons = append(comparisons, clientv3.Compare(clientv3.ModRevision(m.shardOwnerKey(claim.owner.Ownership.Id.ShardId)), "=", shardMod))
 	}
+	var updates []EtcdOp
+	if m.managed() {
+		id := owner.Ownership.Id
+		updates = []EtcdOp{m.bump(), EtcdOpDelete(m.actorKey(id.Element, id.Atom))}
+		if businessErr == nil {
+			updates[1] = m.entryOp(id, "running", claim.writeFence)
+		}
+	}
 	txn := m.process.cluster.etcdClient.Txn(context.Background()).If(comparisons...)
 	if businessErr == nil {
 		owner.Ownership.State = AtomLifecycleState_AtomLifecycleStateRunning
@@ -349,9 +365,9 @@ func (m *lifecycleManager) finishSpawn(operationID string, claim *lifecycleSpawn
 		if encodeErr != nil {
 			return nil, encodeErr
 		}
-		txn = txn.Then(EtcdOpPut(m.operationKey(operationID), opBuf, 0), EtcdOpPut(ownerKey, ownerBuf, leaseID))
+		txn = txn.Then(append(updates, EtcdOpPut(m.operationKey(operationID), opBuf, 0), EtcdOpPut(ownerKey, ownerBuf, leaseID))...)
 	} else {
-		txn = txn.Then(EtcdOpPut(m.operationKey(operationID), opBuf, 0), EtcdOpDelete(ownerKey))
+		txn = txn.Then(append(updates, EtcdOpPut(m.operationKey(operationID), opBuf, 0), EtcdOpDelete(ownerKey))...)
 	}
 	rsp, er := txn.Commit()
 	if er != nil {
@@ -613,11 +629,18 @@ func (m *lifecycleManager) halt(ctx context.Context, callerID ID, id *IDInfo, op
 		if m.perShard() {
 			comparisons = append(comparisons, clientv3.Compare(clientv3.ModRevision(m.shardOwnerKey(id.ShardId)), "=", shardMod))
 		}
+		var updates []EtcdOp
+		if m.managed() {
+			if _, paused := m.agent.paused.Load(id.Incarnation); paused {
+				return nil, NewError(ErrCodeOwnershipNotReady, "shard moving")
+			}
+			comparisons = append(comparisons, sameMod(m.lockKey(id.ShardId), 0))
+			updates = []EtcdOp{m.bump(), m.entryOp(id, "stopping", 0)}
+		}
 		ctxTxn, cancel := etcdContext()
-		rsp, er := m.process.cluster.etcdClient.Txn(ctxTxn).If(comparisons...).Then(
+		rsp, er := m.process.cluster.etcdClient.Txn(ctxTxn).If(comparisons...).Then(append(updates,
 			EtcdOpPut(m.ownerKey(id.Element, id.Atom), ownerBuf, clientv3.LeaseID(owner.LeaseId)),
-			EtcdOpPut(m.operationKey(operationID), opBuf, 0),
-		).Commit()
+			EtcdOpPut(m.operationKey(operationID), opBuf, 0))...).Commit()
 		cancel()
 		if er != nil {
 			recoveredClaim, result, recoverErr := m.recoverHaltClaim(operationID, fingerprint, id)
@@ -771,7 +794,15 @@ func (m *lifecycleManager) finishHalt(operationID string, owner *AtomOwnershipRe
 		comparisons = append(comparisons, clientv3.Compare(clientv3.ModRevision(m.shardOwnerKey(id.ShardId)), "=", shardMod))
 	}
 	ctx, cancel := etcdContext()
-	rsp, er := m.process.cluster.etcdClient.Txn(ctx).If(comparisons...).Then(EtcdOpPut(m.operationKey(operationID), opBuf, 0), EtcdOpPut(m.recordKey(id.Element, id.Atom), recordBuf, 0), ownerWrite).Commit()
+	updates := []EtcdOp{EtcdOpPut(m.operationKey(operationID), opBuf, 0), EtcdOpPut(m.recordKey(id.Element, id.Atom), recordBuf, 0), ownerWrite}
+	if m.managed() {
+		change := EtcdOpDelete(m.actorKey(id.Element, id.Atom))
+		if rejected {
+			change = m.entryOp(id, "running", record.NextFence-1)
+		}
+		updates = append(updates, m.bump(), change)
+	}
+	rsp, er := m.process.cluster.etcdClient.Txn(ctx).If(comparisons...).Then(updates...).Commit()
 	cancel()
 	if er != nil {
 		return m.persistedOperationResult(operationID, op.Operation.Fingerprint, op.Operation.Kind, id)

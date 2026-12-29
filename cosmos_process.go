@@ -556,6 +556,9 @@ func (p *CosmosProcess) Start(runnable *CosmosRunnable) error {
 
 	p.mutex.Lock()
 	p.state = CosmosProcessStateRunning
+	if p.lifecycle.managed() {
+		p.lifecycle.agent.done = make(chan struct{})
+	}
 	// Optional introspection server; runs until Stop. A listen failure is
 	// logged inside and leaves the process running without introspection.
 	if p.local.runnable != nil && p.local.runnable.config != nil {
@@ -564,7 +567,7 @@ func (p *CosmosProcess) Start(runnable *CosmosRunnable) error {
 		}
 	}
 	p.mutex.Unlock()
-
+	p.lifecycle.startPlacement()
 	return nil
 }
 
@@ -725,6 +728,11 @@ func (p *CosmosProcess) Drain(deadline time.Duration) error {
 	drainCancel := p.drainCancel
 	p.mutex.Unlock()
 
+	if p.lifecycle.managed() {
+		ctx, cancel := etcdContext()
+		_ = p.lifecycle.advertise(ctx)
+		cancel()
+	}
 	if deadline <= 0 {
 		deadline = drainDefaultDeadline
 	}

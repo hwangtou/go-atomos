@@ -28,6 +28,7 @@ type lifecycleOperationLock struct {
 }
 
 type lifecycleManager struct {
+	agent         placementAgent
 	process       *CosmosProcess
 	cli           EtcdClient
 	lease         atomic.Pointer[lifecycleLease]
@@ -174,6 +175,9 @@ func (m *lifecycleManager) close() {
 			m.watchCancel()
 		}
 	})
+	if m.agent.done != nil {
+		<-m.agent.done
+	}
 	if m.janitorActive.Load() {
 		<-m.stopped
 	}
@@ -318,6 +322,9 @@ func lifecycleAtomStateErrorCode(state AtomLifecycleState) int64 {
 func (m *lifecycleManager) authorize(id *IDInfo) *Error {
 	if m == nil || !lifecycleStrictMode(m.process.lifecycleMode) || id == nil || id.Type != IDType_Atom {
 		return nil
+	}
+	if _, paused := m.agent.paused.Load(id.Incarnation); paused {
+		return NewError(ErrCodeOwnershipNotReady, "actor quiesced for shard handoff")
 	}
 	if id.Incarnation == 0 || id.StartupId == 0 || id.Fence == 0 {
 		return NewErrorf(ErrCodeFencingRequired, "lifecycle: strict request lacks incarnation/startup/fence for %s", id.Info())

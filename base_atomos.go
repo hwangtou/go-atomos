@@ -820,6 +820,9 @@ func (a *BaseAtomos) setHalted(err *Error) {
 	a.mt.halted()
 	a.mailbox.mutex.Unlock()
 
+	if m := a.process.lifecycle; m != nil && a.id != nil && a.id.Incarnation != 0 {
+		m.agent.paused.Delete(a.id.Incarnation)
+	}
 	a.process.onIDHalted(a.id, err, a.mt)
 	// stoppingChan is buffered (cap 1); use a non-blocking send so that a repeat
 	// halt path can never wedge here while holding no lock either.
@@ -930,6 +933,10 @@ func (a *BaseAtomos) rejectOwnedMail(am *baseAtomosMail, err *Error) {
 func (a *BaseAtomos) mailboxOnReceive(mail *mail) {
 	am := unwrapBaseAtomosMail(mail)
 	defer am.finishRequest()
+	if am.barrier != nil {
+		am.sendReply(nil, am.barrier())
+		return
+	}
 	if am.manager == nil {
 		a.turn.Add(1)
 	}
