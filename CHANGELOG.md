@@ -12,6 +12,18 @@ Existing protobuf field numbers keep their meaning. Plan a coordinated
 upgrade of callers and servers. See [the migration guide](docs/MIXED_CLUSTER_ERROR_CODE_MIGRATION.md)
 and [cluster security requirements](docs/SECURITY.md).
 
+### Release candidate 2
+
+- Runtime Manager rejects conflicting role credentials and ambiguous write
+  headers. Assign separate viewer, editor and cluster administrator secrets
+  before startup. Authenticated responses disable caching.
+- Release checks now cover isolated Linux hosts, quorum loss, fenced SQLite
+  backup and recovery, concurrent callers and long-running resource use.
+  Load reports include individual slow-call timings.
+- The [RC2 guide](docs/RC2.md) covers testing a published module without
+  local replacements and staging source and Linux archives with checksums.
+- Restored the original MIT license from commit `04440a9`.
+
 ### Breaking changes & migration
 
 Cluster and debug security

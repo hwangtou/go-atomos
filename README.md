@@ -6,6 +6,9 @@ task scheduling. Actors are organized as **Elements** (actor types) and
 **Atoms** (named actor instances), running inside a **Cosmos** process that
 can stand alone or join an etcd-backed multi-node cluster.
 
+See the [RC2 checks](docs/RC2.md) for private Linux guests, etcd quorum loss,
+SQLite restore, endurance tests, published module verification and release archives.
+
 See the [release-candidate runbook](docs/RELEASE_CANDIDATE.md) for installation,
 rolling upgrades, rollback, legacy cutover and sustained load checks.
 
@@ -201,3 +204,7 @@ of processed IDs.
 - [docs/DESIGN_DRAIN_GRADUAL.md](docs/DESIGN_DRAIN_GRADUAL.md) — gradual drain design.
 - [docs/PROTO_GEN_IMPROVEMENTS.md](docs/PROTO_GEN_IMPROVEMENTS.md) — generator improvement backlog.
 - [docs/DESIGN_TESTKIT_DST.md](docs/DESIGN_TESTKIT_DST.md) — deterministic simulation testing design (clock / etcd / transport seams).
+
+## License
+
+The project uses the [MIT license](LICENSE).
