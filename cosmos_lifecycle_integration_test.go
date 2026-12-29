@@ -32,12 +32,19 @@ func newStrictLifecycleProcess(t *testing.T, ee *embeddedEtcd, cosmos, node stri
 }
 
 func newShardLifecycleProcess(t *testing.T, ee *embeddedEtcd, cosmos, node string) *CosmosProcess {
+	return newShardProcessWithClient(t, ee, cosmos, node, nil)
+}
+
+func newShardProcessWithClient(t *testing.T, ee *embeddedEtcd, cosmos, node string, cli EtcdClient) *CosmosProcess {
 	t.Helper()
 	p, err := newCosmosProcess(cosmos, node, &reproLogger{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	runnable := newTestCosmosRunnable(&IDInfo{Type: IDType_Cosmos, Cosmos: cosmos, Node: node}).SetLifecycleMode(LifecycleModePerShardStrict).SetLifecycleShardCount(1)
+	if cli != nil {
+		runnable.SetEtcdClient(cli)
+	}
 	runnable.config.EnableCluster = &CosmosClusterConfig{Enable: true, EtcdEndpoints: []string{ee.endpoint}, OptionalPorts: []int32{int32(reserveLocalPort(t))}, AllowInsecure: true}
 	runnable.config.Customize = map[string][]byte{configKeyClusterAdvertiseIP: []byte("127.0.0.1")}
 	if err := p.Start(runnable); err != nil {

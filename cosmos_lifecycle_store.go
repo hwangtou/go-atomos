@@ -236,8 +236,11 @@ func (m *lifecycleManager) loadOperation(operationID string) (*AtomOperationReco
 }
 
 func (m *lifecycleManager) lookup(element, atom string) (*CosmosRemoteLookupAtomRsp, *Error) {
-	owner, _, err := m.loadOwner(element, atom)
+	owner, _, err := m.resolvedOwner(element, atom)
 	if err != nil {
+		if owner != nil && err.Code == ErrCodeTakeoverRequired {
+			return &CosmosRemoteLookupAtomRsp{State: AtomLifecycleState_AtomLifecycleStateUnknown, Id: proto.Clone(owner.Ownership.Id).(*IDInfo), Error: err}, err
+		}
 		return nil, err
 	}
 	rsp := &CosmosRemoteLookupAtomRsp{State: AtomLifecycleState_AtomLifecycleStateAbsent}

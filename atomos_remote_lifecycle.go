@@ -152,11 +152,11 @@ func (a *atomosRemoteService) LookupAtom(_ context.Context, req *CosmosRemoteLoo
 	}
 	if a.process.lifecycle != nil {
 		lookup, err := a.process.lifecycle.lookup(req.Id.Element, req.Id.Atom)
-		if err != nil {
-			rsp.Error = err
-			return rsp, nil
+		if lookup != nil {
+			rsp = lookup // includes the obsolete ID as a recovery precondition
 		}
-		return lookup, nil
+		rsp.Error = err
+		return rsp, nil
 	}
 
 	elem, err := a.process.local.getLocalElement(req.Id.Element)

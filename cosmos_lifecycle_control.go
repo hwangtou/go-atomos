@@ -48,10 +48,14 @@ func (m *lifecycleManager) persistedSpawnResult(operationID string, claim *lifec
 	if err != nil || result.Error != nil {
 		return result, err
 	}
-	owner, ownerMod, loadErr := m.loadOwner(claim.owner.Ownership.Id.Element, claim.owner.Ownership.Id.Atom)
-	if loadErr == nil && owner != nil && owner.OperationId == operationID && owner.Ownership.State == AtomLifecycleState_AtomLifecycleStateRunning && lifecycleSameIdentity(claim.owner.Ownership.Id, owner.Ownership) {
-		m.cacheOwnerPut(m.ownerKey(claim.owner.Ownership.Id.Element, claim.owner.Ownership.Id.Atom), owner, ownerMod)
+	owner, ownerMod, loadErr := m.resolvedOwner(claim.owner.Ownership.Id.Element, claim.owner.Ownership.Id.Atom)
+	if loadErr != nil {
+		return nil, loadErr
 	}
+	if owner == nil || owner.OperationId != operationID || !proto.Equal(owner.GetOwnership().GetId(), result.Id) || owner.GetOwnership().GetState() != AtomLifecycleState_AtomLifecycleStateRunning {
+		return nil, lifecycleError(operationID, ErrCodeStaleFence, "lifecycle: completed activation has been superseded")
+	}
+	m.cacheOwnerPut(m.ownerKey(claim.owner.Ownership.Id.Element, claim.owner.Ownership.Id.Atom), owner, ownerMod)
 	return result, nil
 }
 
@@ -150,8 +154,13 @@ func (m *lifecycleManager) claimSpawn(ctx context.Context, operationID, fingerpr
 		if err != nil {
 			return nil, err
 		}
-		owner, ownerMod, err := m.loadOwner(element, atom)
+		readOwner := m.resolvedOwner
+		if takeover {
+			readOwner = m.loadOwner
+		}
+		owner, ownerMod, err := readOwner(element, atom)
 		if err != nil {
+			err.OperationId = operationID
 			return nil, err
 		}
 		if !takeover && owner != nil && owner.Ownership != nil && owner.Ownership.State != AtomLifecycleState_AtomLifecycleStateHalted {
@@ -388,7 +397,7 @@ func (m *lifecycleManager) spawn(ctx context.Context, callerID ID, element, atom
 		return &AtomControlResult{OperationId: operationID, Error: err}, nil
 	}
 	if claim.operation == nil {
-		return claim.result, nil
+		return m.replayActivation(claim.result)
 	}
 	claim.retain = retain
 	if callerID == nil {
@@ -835,7 +844,7 @@ func (m *lifecycleManager) takeover(ctx context.Context, callerID ID, id, previo
 		return &AtomControlResult{OperationId: operationID, Error: err}, nil
 	}
 	if claim.operation == nil {
-		return claim.result, nil
+		return m.replayActivation(claim.result)
 	}
 	claim.retain = retain
 	if claim.previousOperation != "" {

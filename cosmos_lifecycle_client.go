@@ -155,7 +155,7 @@ func (e *ElementRemote) lookupControlled(name string) (*CosmosRemoteLookupAtomRs
 		return nil, nil, grpcErrorToError(rpcErr)
 	}
 	if rsp.Error != nil {
-		return nil, nil, rsp.Error
+		return rsp, nil, rsp.Error
 	}
 	return rsp, conn, nil
 }
@@ -246,6 +246,9 @@ func (c *CosmosLocal) strictGet(elemName, name string, args ...ArgsForBaseAtomos
 			if localErr != nil {
 				return nil, nil, localErr
 			}
+			if !proto.Equal(atom.GetIDInfo(), lookup.Id) {
+				return nil, nil, NewError(ErrCodeStaleFence, "lifecycle: local activation changed during Get")
+			}
 			return atom, elem.addRefAtom(atom, c.newLocalIDTrackerInfo()), nil
 		}
 		c.process.cluster.remoteMutex.RLock()
@@ -262,7 +265,7 @@ func (c *CosmosLocal) strictGet(elemName, name string, args ...ArgsForBaseAtomos
 		if remoteErr != nil {
 			return nil, nil, remoteErr
 		}
-		if remoteLookup.State != AtomLifecycleState_AtomLifecycleStateRunning || !lifecycleSameIdentity(lookup.Id, remoteLookup.Ownership) {
+		if remoteLookup.State != AtomLifecycleState_AtomLifecycleStateRunning || !proto.Equal(lookup.Id, remoteLookup.Id) || !lifecycleSameIdentity(lookup.Id, remoteLookup.Ownership) {
 			return nil, nil, NewError(ErrCodeStaleFence, "lifecycle: owner changed during Get")
 		}
 		return newAtomRemoteInSourceProcessWithPinnedConn(elem.ElementRemote, remoteLookup.Id, conn), nil, nil

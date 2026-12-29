@@ -153,3 +153,64 @@ func (m *lifecycleManager) shardWriteGuard(id *IDInfo) (*ShardOwnershipRecord, i
 	}
 	return owner, mod, nil
 }
+
+// resolvedOwner reads both keys in one linearizable transaction. The old ID is
+// retained only as a precondition for explicit recovery. It is never routable.
+func (m *lifecycleManager) resolvedOwner(element, atom string) (*AtomOwnershipRecord, int64, *Error) {
+	if !m.perShard() {
+		return m.loadOwner(element, atom)
+	}
+	ctx, cancel := etcdContext()
+	defer cancel()
+	shardID := m.shardID(element, atom)
+	m.controlReads.Add(1)
+	rsp, err := m.process.cluster.etcdClient.Txn(ctx).Then(
+		EtcdOpGet(m.ownerKey(element, atom)), EtcdOpGet(m.shardOwnerKey(shardID))).Commit()
+	if err != nil {
+		return nil, 0, NewErrorf(ErrCodeStorageUnavailable, "lifecycle: resolve owner: %v", err)
+	}
+	if len(rsp.Responses) != 2 || rsp.Responses[0].GetResponseRange() == nil || rsp.Responses[1].GetResponseRange() == nil {
+		return nil, 0, NewError(ErrCodeStorageDataCorrupted, "lifecycle: incomplete ownership transaction")
+	}
+	atoms, shards := rsp.Responses[0].GetResponseRange().Kvs, rsp.Responses[1].GetResponseRange().Kvs
+	if len(atoms) == 0 {
+		return nil, 0, nil
+	}
+	owner := &AtomOwnershipRecord{}
+	if proto.Unmarshal(atoms[0].Value, owner) != nil || owner.GetOwnership().GetId() == nil {
+		return nil, 0, NewError(ErrCodeStorageDataCorrupted, "lifecycle: invalid atom owner")
+	}
+	id := owner.Ownership.Id
+	rev := atoms[0].ModRevision
+	shard := &ShardOwnershipRecord{}
+	if len(shards) > 0 && proto.Unmarshal(shards[0].Value, shard) != nil {
+		return nil, 0, NewError(ErrCodeStorageDataCorrupted, "lifecycle: invalid shard owner")
+	}
+	if len(shards) == 0 || shard.ShardId != shardID || id.ShardId != shardID ||
+		id.Node != shard.Node || id.StartupId != shard.StartupId || id.Fence != shard.Fence ||
+		owner.LeaseId == 0 || shard.LeaseId != owner.LeaseId ||
+		atoms[0].Lease != owner.LeaseId || shards[0].Lease != shard.LeaseId ||
+		id.Element != element || id.Atom != atom || id.Cosmos != m.process.local.GetIDInfo().Cosmos ||
+		!lifecycleSameIdentity(id, owner.Ownership) {
+		return owner, rev, NewErrorf(ErrCodeTakeoverRequired, "lifecycle: %s::%s requires explicit recovery on shard %d", element, atom, shardID)
+	}
+	return owner, rev, nil
+}
+
+// A recorded outcome answers what happened, not whether the ID can still run.
+func (m *lifecycleManager) replayActivation(result *AtomControlResult) (*AtomControlResult, *Error) {
+	if result == nil || result.Error != nil || result.Id == nil {
+		return result, nil
+	}
+	id := result.Id
+	owner, _, err := m.resolvedOwner(id.Element, id.Atom)
+	if err != nil {
+		err.OperationId = result.OperationId
+		return nil, err
+	}
+	if owner == nil || owner.GetOwnership().GetState() != AtomLifecycleState_AtomLifecycleStateRunning ||
+		!proto.Equal(owner.Ownership.Id, id) || !lifecycleSameIdentity(id, owner.Ownership) {
+		return nil, lifecycleError(result.OperationId, ErrCodeStaleFence, "lifecycle: recorded activation is no longer current")
+	}
+	return result, nil
+}
