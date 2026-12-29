@@ -151,7 +151,9 @@ func (c *CosmosLocal) asyncPop(asyncID uint64) func(out proto.Message, err error
 // Implementation of CosmosNode
 
 func (c *CosmosLocal) GetNodeName() string {
-	return c.GetIDInfo().Node
+	// The node name is immutable. Ownership checks read it on both
+	// admission and dispatch, without exporting the underlying IDInfo.
+	return c.atomos.id.Node
 }
 
 func (c *CosmosLocal) CosmosIsLocal() bool {

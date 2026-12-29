@@ -55,3 +55,13 @@ func TestCosmosLocalGetAndSpawnForwardUserArgsWithLocalRouting(t *testing.T) {
 //		return
 //	}
 //}
+
+func TestCosmosLocalNodeNameDoesNotCloneIdentity(t *testing.T) {
+	local := &CosmosLocal{atomos: &BaseAtomos{id: &IDInfo{Node: "owner"}}}
+	local.GetIDInfo().Node = "changed"
+	var name string
+	allocations := testing.AllocsPerRun(1000, func() { name = local.GetNodeName() })
+	if name != "owner" || allocations != 0 {
+		t.Fatalf("local node name %q, allocations per read %g", name, allocations)
+	}
+}
