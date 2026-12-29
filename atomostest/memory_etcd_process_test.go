@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	atomos "github.com/hwangtou/go-atomos"
+	atomos "github.com/hwangtou/go-atomos/v3"
 	clientv3 "go.etcd.io/etcd/client/v3"
 )
 

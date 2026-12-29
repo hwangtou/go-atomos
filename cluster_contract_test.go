@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hwangtou/go-atomos/internal/memoryetcd"
-	"github.com/hwangtou/go-atomos/internal/testclock"
+	"github.com/hwangtou/go-atomos/v3/internal/memoryetcd"
+	"github.com/hwangtou/go-atomos/v3/internal/testclock"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"

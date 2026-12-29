@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hwangtou/go-atomos/internal/memoryetcd"
-	"github.com/hwangtou/go-atomos/internal/testclock"
+	"github.com/hwangtou/go-atomos/v3/internal/memoryetcd"
+	"github.com/hwangtou/go-atomos/v3/internal/testclock"
 )
 
 func TestLifecycleOwnerSnapshotRejectsOlderEvents(t *testing.T) {

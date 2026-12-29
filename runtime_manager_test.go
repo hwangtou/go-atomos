@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hwangtou/go-atomos/internal/monitor"
+	"github.com/hwangtou/go-atomos/v3/internal/monitor"
 	"google.golang.org/protobuf/proto"
 )
 

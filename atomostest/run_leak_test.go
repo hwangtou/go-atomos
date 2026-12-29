@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	atomos "github.com/hwangtou/go-atomos"
+	atomos "github.com/hwangtou/go-atomos/v3"
 	"google.golang.org/protobuf/proto"
 )
 

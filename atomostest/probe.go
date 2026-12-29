@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	atomos "github.com/hwangtou/go-atomos"
+	atomos "github.com/hwangtou/go-atomos/v3"
 )
 
 // ProbeEventKind enumerates the wired hook points.

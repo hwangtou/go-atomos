@@ -3,7 +3,7 @@ package atomostest
 import (
 	"time"
 
-	"github.com/hwangtou/go-atomos/internal/testclock"
+	"github.com/hwangtou/go-atomos/v3/internal/testclock"
 )
 
 // VirtualClock is a deterministic Clock. Timers fire only when Advance or

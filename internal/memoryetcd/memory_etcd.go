@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	internaletcd "github.com/hwangtou/go-atomos/internal/etcd"
-	"github.com/hwangtou/go-atomos/internal/testclock"
+	internaletcd "github.com/hwangtou/go-atomos/v3/internal/etcd"
+	"github.com/hwangtou/go-atomos/v3/internal/testclock"
 	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
 	"go.etcd.io/etcd/api/v3/mvccpb"
 	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"

@@ -20,7 +20,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/hwangtou/go-atomos/internal/monitor"
+	"github.com/hwangtou/go-atomos/v3/internal/monitor"
 )
 
 //go:embed web/*

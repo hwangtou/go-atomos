@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package hello;
 
-option go_package = "github.com/hwangtou/go-atomos/examples/hello_world/api";
+option go_package = "github.com/hwangtou/go-atomos/v3/examples/hello_world/api";
 
 import "atomos.proto";
 

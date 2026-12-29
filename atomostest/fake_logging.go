@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	atomos "github.com/hwangtou/go-atomos"
+	atomos "github.com/hwangtou/go-atomos/v3"
 )
 
 // LogEntry is a single log record captured by FakeLogging.

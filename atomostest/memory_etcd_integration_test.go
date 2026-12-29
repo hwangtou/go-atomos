@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	internaletcd "github.com/hwangtou/go-atomos/internal/etcd"
+	internaletcd "github.com/hwangtou/go-atomos/v3/internal/etcd"
 	clientv3 "go.etcd.io/etcd/client/v3"
 	"go.etcd.io/etcd/server/v3/embed"
 )

@@ -49,3 +49,7 @@ cover:
 cross-build:
 	GOOS=windows go build ./...
 	@echo "Skipping supervisor Windows build: supervisor is Unix-only"
+
+.PHONY: generate
+generate:
+	sh generate.sh

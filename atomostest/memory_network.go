@@ -6,7 +6,7 @@ import (
 	"net"
 	"sync"
 
-	atomos "github.com/hwangtou/go-atomos"
+	atomos "github.com/hwangtou/go-atomos/v3"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/test/bufconn"
 )

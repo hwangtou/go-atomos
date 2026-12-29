@@ -3,9 +3,11 @@
 package golden
 
 import (
-	go_atomos "github.com/hwangtou/go-atomos"
+	v3 "github.com/hwangtou/go-atomos/v3"
 	proto "google.golang.org/protobuf/proto"
 )
+
+const _ = v3.GeneratedCodeV3Alpha2
 
 const GoldenOptionName = "GoldenOption"
 
@@ -20,20 +22,20 @@ const GoldenOptionName = "GoldenOption"
 // GoldenOptionElement is the atomos implements of GoldenOption element.
 
 type GoldenOptionElement interface {
-	go_atomos.Atomos
-	Spawn(self go_atomos.ElementSelfID, data *GoldenData, args ...go_atomos.ArgsForBaseAtomos) error
+	v3.Atomos
+	Spawn(self v3.ElementSelfID, data *GoldenData, args ...v3.ArgsForBaseAtomos) error
 
-	ElementSayHello(from go_atomos.ID, in *GoldenHelloI) (out *GoldenHelloO, err error)
+	ElementSayHello(from v3.ID, in *GoldenHelloI) (out *GoldenHelloO, err error)
 }
 
 // GoldenOptionAtom is the atomos implements of GoldenOption atom.
 
 type GoldenOptionAtom interface {
-	go_atomos.Atomos
+	v3.Atomos
 
-	Spawn(self go_atomos.AtomSelfID, arg *GoldenSpawnArg, data *GoldenData, args ...go_atomos.ArgsForBaseAtomos) error
+	Spawn(self v3.AtomSelfID, arg *GoldenSpawnArg, data *GoldenData, args ...v3.ArgsForBaseAtomos) error
 
-	Greeting(from go_atomos.ID, in *GoldenGreetingI) (out *GoldenGreetingO, err error)
+	Greeting(from v3.ID, in *GoldenGreetingI) (out *GoldenGreetingO, err error)
 }
 
 ////////////////////////////////////
@@ -43,14 +45,14 @@ type GoldenOptionAtom interface {
 // Element: GoldenOption
 
 type GoldenOptionElementID struct {
-	go_atomos.ID
-	*go_atomos.IDTracker
+	v3.ID
+	*v3.IDTracker
 }
 
 func (c *GoldenOptionElementID) String() string { return c.ID.String() }
 
 // Get element id of a node.
-func GetGoldenOptionElementID(c go_atomos.CosmosNode) (*GoldenOptionElementID, error) {
+func GetGoldenOptionElementID(c v3.CosmosNode) (*GoldenOptionElementID, error) {
 	ca, err := c.CosmosGetElementID(GoldenOptionName)
 	if err != nil {
 		return nil, err
@@ -59,26 +61,26 @@ func GetGoldenOptionElementID(c go_atomos.CosmosNode) (*GoldenOptionElementID, e
 }
 
 // Sync
-func (c *GoldenOptionElementID) ElementSayHello(callerID go_atomos.SelfID, in *GoldenHelloI, ext ...go_atomos.ArgsForBaseAtomos) (out *GoldenHelloO, err error) {
+func (c *GoldenOptionElementID) ElementSayHello(callerID v3.SelfID, in *GoldenHelloI, ext ...v3.ArgsForBaseAtomos) (out *GoldenHelloO, err error) {
 	return goldenOptionElementMessengerValue.ElementSayHello().SyncElement(c, callerID, in, ext...)
 }
 
 // Async
-func (c *GoldenOptionElementID) AsyncElementSayHello(callerID go_atomos.SelfID, in *GoldenHelloI, callback func(out *GoldenHelloO, err error), ext ...go_atomos.ArgsForBaseAtomos) error {
+func (c *GoldenOptionElementID) AsyncElementSayHello(callerID v3.SelfID, in *GoldenHelloI, callback func(out *GoldenHelloO, err error), ext ...v3.ArgsForBaseAtomos) error {
 	return goldenOptionElementMessengerValue.ElementSayHello().AsyncElement(c, callerID, in, callback, ext...)
 }
 
 // Atom: GoldenOption
 
 type GoldenOptionAtomID struct {
-	go_atomos.ID
-	*go_atomos.IDTracker
+	v3.ID
+	*v3.IDTracker
 }
 
 func (c *GoldenOptionAtomID) String() string { return c.ID.String() }
 
 // Create (spawn) an atom in a node and return the AtomID.
-func SpawnGoldenOptionAtom(caller go_atomos.SelfID, c go_atomos.CosmosNode, name string, arg *GoldenSpawnArg, ext ...go_atomos.ArgsForBaseAtomos) (*GoldenOptionAtomID, error) {
+func SpawnGoldenOptionAtom(caller v3.SelfID, c v3.CosmosNode, name string, arg *GoldenSpawnArg, ext ...v3.ArgsForBaseAtomos) (*GoldenOptionAtomID, error) {
 	id, tracker, err := c.CosmosSpawnAtom(caller, GoldenOptionName, name, arg, ext...)
 	if id == nil {
 		return nil, err
@@ -87,7 +89,7 @@ func SpawnGoldenOptionAtom(caller go_atomos.SelfID, c go_atomos.CosmosNode, name
 }
 
 // Get atom id of a node.
-func GetGoldenOptionAtomID(c go_atomos.CosmosNode, name string) (*GoldenOptionAtomID, error) {
+func GetGoldenOptionAtomID(c v3.CosmosNode, name string) (*GoldenOptionAtomID, error) {
 	ca, tracker, err := c.CosmosGetAtomID(GoldenOptionName, name)
 	if err != nil {
 		return nil, err
@@ -96,22 +98,22 @@ func GetGoldenOptionAtomID(c go_atomos.CosmosNode, name string) (*GoldenOptionAt
 }
 
 // Sync
-func (c *GoldenOptionAtomID) Greeting(callerID go_atomos.SelfID, in *GoldenGreetingI, ext ...go_atomos.ArgsForBaseAtomos) (out *GoldenGreetingO, err error) {
+func (c *GoldenOptionAtomID) Greeting(callerID v3.SelfID, in *GoldenGreetingI, ext ...v3.ArgsForBaseAtomos) (out *GoldenGreetingO, err error) {
 	return goldenOptionAtomMessengerValue.Greeting().SyncAtom(c, callerID, in, ext...)
 }
 
 // Async
-func (c *GoldenOptionAtomID) AsyncGreeting(callerID go_atomos.SelfID, in *GoldenGreetingI, callback func(out *GoldenGreetingO, err error), ext ...go_atomos.ArgsForBaseAtomos) error {
+func (c *GoldenOptionAtomID) AsyncGreeting(callerID v3.SelfID, in *GoldenGreetingI, callback func(out *GoldenGreetingO, err error), ext ...v3.ArgsForBaseAtomos) error {
 	return goldenOptionAtomMessengerValue.Greeting().AsyncAtom(c, callerID, in, callback, ext...)
 }
 
 // Atomos Interface
 
-func GetGoldenOptionImplement(dev go_atomos.ElementDeveloper) *go_atomos.ElementImplementation {
-	elem := go_atomos.NewImplementationFromDeveloper(dev)
+func GetGoldenOptionImplement(dev v3.ElementDeveloper) *v3.ElementImplementation {
+	elem := v3.NewImplementationFromDeveloper(dev)
 	elem.Interface = GetGoldenOptionInterface(dev)
-	elem.ElementHandlers = map[string]go_atomos.MessageHandler{
-		"ElementSayHello": func(from go_atomos.ID, to go_atomos.Atomos, in proto.Message) (proto.Message, error) {
+	elem.ElementHandlers = map[string]v3.MessageHandler{
+		"ElementSayHello": func(from v3.ID, to v3.Atomos, in proto.Message) (proto.Message, error) {
 			a, i, err := goldenOptionElementMessengerValue.ElementSayHello().ExecuteAtom(to, in)
 			if err != nil {
 				return nil, err.AddStack(nil)
@@ -119,8 +121,8 @@ func GetGoldenOptionImplement(dev go_atomos.ElementDeveloper) *go_atomos.Element
 			return a.ElementSayHello(from, i)
 		},
 	}
-	elem.AtomHandlers = map[string]go_atomos.MessageHandler{
-		"Greeting": func(from go_atomos.ID, to go_atomos.Atomos, in proto.Message) (proto.Message, error) {
+	elem.AtomHandlers = map[string]v3.MessageHandler{
+		"Greeting": func(from v3.ID, to v3.Atomos, in proto.Message) (proto.Message, error) {
 			a, i, err := goldenOptionAtomMessengerValue.Greeting().ExecuteAtom(to, in)
 			if err != nil {
 				return nil, err.AddStack(nil)
@@ -130,33 +132,33 @@ func GetGoldenOptionImplement(dev go_atomos.ElementDeveloper) *go_atomos.Element
 	}
 	return elem
 }
-func GetGoldenOptionInterface(dev go_atomos.ElementDeveloper) *go_atomos.ElementInterface {
-	elem := go_atomos.NewInterfaceFromDeveloper(GoldenOptionName, dev)
-	elem.Config.Messages = map[string]*go_atomos.AtomMessageConfig{
-		"ElementSayHello": go_atomos.AtomMessageConfigOf(&GoldenHelloI{}, &GoldenHelloO{}),
-		"Greeting":        go_atomos.AtomMessageConfigOf(&GoldenGreetingI{}, &GoldenGreetingO{}),
+func GetGoldenOptionInterface(dev v3.ElementDeveloper) *v3.ElementInterface {
+	elem := v3.NewInterfaceFromDeveloper(GoldenOptionName, dev)
+	elem.Config.Messages = map[string]*v3.AtomMessageConfig{
+		"ElementSayHello": v3.AtomMessageConfigOf(&GoldenHelloI{}, &GoldenHelloO{}),
+		"Greeting":        v3.AtomMessageConfigOf(&GoldenGreetingI{}, &GoldenGreetingO{}),
 	}
-	elem.ElementSpawner = func(s go_atomos.ElementSelfID, a go_atomos.Atomos, data proto.Message, args ...go_atomos.ArgsForBaseAtomos) error {
+	elem.ElementSpawner = func(s v3.ElementSelfID, a v3.Atomos, data proto.Message, args ...v3.ArgsForBaseAtomos) error {
 		dataT, _ := data.(*GoldenData)
 		e, ok := a.(GoldenOptionElement)
 		if !ok {
-			return go_atomos.NewErrorf(go_atomos.ErrCodeElementNotImplemented, "Element not implemented, type=(%T)", a)
+			return v3.NewErrorf(v3.ErrCodeElementNotImplemented, "Element not implemented, type=(%T)", a)
 		}
 		return e.Spawn(s, dataT, args...)
 	}
-	elem.AtomSpawner = func(s go_atomos.AtomSelfID, a go_atomos.Atomos, arg, data proto.Message, args ...go_atomos.ArgsForBaseAtomos) error {
+	elem.AtomSpawner = func(s v3.AtomSelfID, a v3.Atomos, arg, data proto.Message, args ...v3.ArgsForBaseAtomos) error {
 		argT, _ := arg.(*GoldenSpawnArg)
 		dataT, _ := data.(*GoldenData)
 		atom, ok := a.(GoldenOptionAtom)
 		if !ok {
-			return go_atomos.NewErrorf(go_atomos.ErrCodeAtomNotImplemented, "Atom not implemented, type=(%T)", a)
+			return v3.NewErrorf(v3.ErrCodeAtomNotImplemented, "Atom not implemented, type=(%T)", a)
 		}
 		return atom.Spawn(s, argT, dataT, args...)
 	}
-	elem.ElementDecoders = map[string]*go_atomos.IOMessageDecoder{
+	elem.ElementDecoders = map[string]*v3.IOMessageDecoder{
 		"ElementSayHello": goldenOptionElementMessengerValue.ElementSayHello().Decoder(&GoldenHelloI{}, &GoldenHelloO{}),
 	}
-	elem.AtomDecoders = map[string]*go_atomos.IOMessageDecoder{
+	elem.AtomDecoders = map[string]*v3.IOMessageDecoder{
 		"Greeting": goldenOptionAtomMessengerValue.Greeting().Decoder(&GoldenGreetingI{}, &GoldenGreetingO{}),
 	}
 	return elem
@@ -166,8 +168,8 @@ func GetGoldenOptionInterface(dev go_atomos.ElementDeveloper) *go_atomos.Element
 
 type goldenOptionElementMessenger struct{}
 
-func (m goldenOptionElementMessenger) ElementSayHello() go_atomos.Messenger[*GoldenOptionElementID, *GoldenOptionAtomID, GoldenOptionElement, *GoldenHelloI, *GoldenHelloO] {
-	return go_atomos.Messenger[*GoldenOptionElementID, *GoldenOptionAtomID, GoldenOptionElement, *GoldenHelloI, *GoldenHelloO]{Name: "ElementSayHello"}
+func (m goldenOptionElementMessenger) ElementSayHello() v3.Messenger[*GoldenOptionElementID, *GoldenOptionAtomID, GoldenOptionElement, *GoldenHelloI, *GoldenHelloO] {
+	return v3.Messenger[*GoldenOptionElementID, *GoldenOptionAtomID, GoldenOptionElement, *GoldenHelloI, *GoldenHelloO]{Name: "ElementSayHello"}
 }
 
 var goldenOptionElementMessengerValue goldenOptionElementMessenger
@@ -177,8 +179,8 @@ var goldenOptionElementValue GoldenOptionElement
 
 type goldenOptionAtomMessenger struct{}
 
-func (m goldenOptionAtomMessenger) Greeting() go_atomos.Messenger[*GoldenOptionElementID, *GoldenOptionAtomID, GoldenOptionAtom, *GoldenGreetingI, *GoldenGreetingO] {
-	return go_atomos.Messenger[*GoldenOptionElementID, *GoldenOptionAtomID, GoldenOptionAtom, *GoldenGreetingI, *GoldenGreetingO]{Name: "Greeting"}
+func (m goldenOptionAtomMessenger) Greeting() v3.Messenger[*GoldenOptionElementID, *GoldenOptionAtomID, GoldenOptionAtom, *GoldenGreetingI, *GoldenGreetingO] {
+	return v3.Messenger[*GoldenOptionElementID, *GoldenOptionAtomID, GoldenOptionAtom, *GoldenGreetingI, *GoldenGreetingO]{Name: "Greeting"}
 }
 
 var goldenOptionAtomMessengerValue goldenOptionAtomMessenger
@@ -197,20 +199,20 @@ const GoldenPrefixName = "GoldenPrefix"
 // GoldenPrefixElement is the atomos implements of GoldenPrefix element.
 
 type GoldenPrefixElement interface {
-	go_atomos.Atomos
-	Spawn(self go_atomos.ElementSelfID, data *GoldenData, args ...go_atomos.ArgsForBaseAtomos) error
+	v3.Atomos
+	Spawn(self v3.ElementSelfID, data *GoldenData, args ...v3.ArgsForBaseAtomos) error
 
-	Echo(from go_atomos.ID, in *GoldenHelloI) (out *GoldenHelloO, err error)
+	Echo(from v3.ID, in *GoldenHelloI) (out *GoldenHelloO, err error)
 }
 
 // GoldenPrefixAtom is the atomos implements of GoldenPrefix atom.
 
 type GoldenPrefixAtom interface {
-	go_atomos.Atomos
+	v3.Atomos
 
-	Spawn(self go_atomos.AtomSelfID, arg *GoldenSpawnArg, data *GoldenData, args ...go_atomos.ArgsForBaseAtomos) error
+	Spawn(self v3.AtomSelfID, arg *GoldenSpawnArg, data *GoldenData, args ...v3.ArgsForBaseAtomos) error
 
-	Ping(from go_atomos.ID, in *GoldenGreetingI) (out *GoldenGreetingO, err error)
+	Ping(from v3.ID, in *GoldenGreetingI) (out *GoldenGreetingO, err error)
 }
 
 ////////////////////////////////////
@@ -220,14 +222,14 @@ type GoldenPrefixAtom interface {
 // Element: GoldenPrefix
 
 type GoldenPrefixElementID struct {
-	go_atomos.ID
-	*go_atomos.IDTracker
+	v3.ID
+	*v3.IDTracker
 }
 
 func (c *GoldenPrefixElementID) String() string { return c.ID.String() }
 
 // Get element id of a node.
-func GetGoldenPrefixElementID(c go_atomos.CosmosNode) (*GoldenPrefixElementID, error) {
+func GetGoldenPrefixElementID(c v3.CosmosNode) (*GoldenPrefixElementID, error) {
 	ca, err := c.CosmosGetElementID(GoldenPrefixName)
 	if err != nil {
 		return nil, err
@@ -236,26 +238,26 @@ func GetGoldenPrefixElementID(c go_atomos.CosmosNode) (*GoldenPrefixElementID, e
 }
 
 // Sync
-func (c *GoldenPrefixElementID) Echo(callerID go_atomos.SelfID, in *GoldenHelloI, ext ...go_atomos.ArgsForBaseAtomos) (out *GoldenHelloO, err error) {
+func (c *GoldenPrefixElementID) Echo(callerID v3.SelfID, in *GoldenHelloI, ext ...v3.ArgsForBaseAtomos) (out *GoldenHelloO, err error) {
 	return goldenPrefixElementMessengerValue.Echo().SyncElement(c, callerID, in, ext...)
 }
 
 // Async
-func (c *GoldenPrefixElementID) AsyncEcho(callerID go_atomos.SelfID, in *GoldenHelloI, callback func(out *GoldenHelloO, err error), ext ...go_atomos.ArgsForBaseAtomos) error {
+func (c *GoldenPrefixElementID) AsyncEcho(callerID v3.SelfID, in *GoldenHelloI, callback func(out *GoldenHelloO, err error), ext ...v3.ArgsForBaseAtomos) error {
 	return goldenPrefixElementMessengerValue.Echo().AsyncElement(c, callerID, in, callback, ext...)
 }
 
 // Atom: GoldenPrefix
 
 type GoldenPrefixAtomID struct {
-	go_atomos.ID
-	*go_atomos.IDTracker
+	v3.ID
+	*v3.IDTracker
 }
 
 func (c *GoldenPrefixAtomID) String() string { return c.ID.String() }
 
 // Create (spawn) an atom in a node and return the AtomID.
-func SpawnGoldenPrefixAtom(caller go_atomos.SelfID, c go_atomos.CosmosNode, name string, arg *GoldenSpawnArg, ext ...go_atomos.ArgsForBaseAtomos) (*GoldenPrefixAtomID, error) {
+func SpawnGoldenPrefixAtom(caller v3.SelfID, c v3.CosmosNode, name string, arg *GoldenSpawnArg, ext ...v3.ArgsForBaseAtomos) (*GoldenPrefixAtomID, error) {
 	id, tracker, err := c.CosmosSpawnAtom(caller, GoldenPrefixName, name, arg, ext...)
 	if id == nil {
 		return nil, err
@@ -264,7 +266,7 @@ func SpawnGoldenPrefixAtom(caller go_atomos.SelfID, c go_atomos.CosmosNode, name
 }
 
 // Get atom id of a node.
-func GetGoldenPrefixAtomID(c go_atomos.CosmosNode, name string) (*GoldenPrefixAtomID, error) {
+func GetGoldenPrefixAtomID(c v3.CosmosNode, name string) (*GoldenPrefixAtomID, error) {
 	ca, tracker, err := c.CosmosGetAtomID(GoldenPrefixName, name)
 	if err != nil {
 		return nil, err
@@ -273,22 +275,22 @@ func GetGoldenPrefixAtomID(c go_atomos.CosmosNode, name string) (*GoldenPrefixAt
 }
 
 // Sync
-func (c *GoldenPrefixAtomID) Ping(callerID go_atomos.SelfID, in *GoldenGreetingI, ext ...go_atomos.ArgsForBaseAtomos) (out *GoldenGreetingO, err error) {
+func (c *GoldenPrefixAtomID) Ping(callerID v3.SelfID, in *GoldenGreetingI, ext ...v3.ArgsForBaseAtomos) (out *GoldenGreetingO, err error) {
 	return goldenPrefixAtomMessengerValue.Ping().SyncAtom(c, callerID, in, ext...)
 }
 
 // Async
-func (c *GoldenPrefixAtomID) AsyncPing(callerID go_atomos.SelfID, in *GoldenGreetingI, callback func(out *GoldenGreetingO, err error), ext ...go_atomos.ArgsForBaseAtomos) error {
+func (c *GoldenPrefixAtomID) AsyncPing(callerID v3.SelfID, in *GoldenGreetingI, callback func(out *GoldenGreetingO, err error), ext ...v3.ArgsForBaseAtomos) error {
 	return goldenPrefixAtomMessengerValue.Ping().AsyncAtom(c, callerID, in, callback, ext...)
 }
 
 // Atomos Interface
 
-func GetGoldenPrefixImplement(dev go_atomos.ElementDeveloper) *go_atomos.ElementImplementation {
-	elem := go_atomos.NewImplementationFromDeveloper(dev)
+func GetGoldenPrefixImplement(dev v3.ElementDeveloper) *v3.ElementImplementation {
+	elem := v3.NewImplementationFromDeveloper(dev)
 	elem.Interface = GetGoldenPrefixInterface(dev)
-	elem.ElementHandlers = map[string]go_atomos.MessageHandler{
-		"Echo": func(from go_atomos.ID, to go_atomos.Atomos, in proto.Message) (proto.Message, error) {
+	elem.ElementHandlers = map[string]v3.MessageHandler{
+		"Echo": func(from v3.ID, to v3.Atomos, in proto.Message) (proto.Message, error) {
 			a, i, err := goldenPrefixElementMessengerValue.Echo().ExecuteAtom(to, in)
 			if err != nil {
 				return nil, err.AddStack(nil)
@@ -296,8 +298,8 @@ func GetGoldenPrefixImplement(dev go_atomos.ElementDeveloper) *go_atomos.Element
 			return a.Echo(from, i)
 		},
 	}
-	elem.AtomHandlers = map[string]go_atomos.MessageHandler{
-		"Ping": func(from go_atomos.ID, to go_atomos.Atomos, in proto.Message) (proto.Message, error) {
+	elem.AtomHandlers = map[string]v3.MessageHandler{
+		"Ping": func(from v3.ID, to v3.Atomos, in proto.Message) (proto.Message, error) {
 			a, i, err := goldenPrefixAtomMessengerValue.Ping().ExecuteAtom(to, in)
 			if err != nil {
 				return nil, err.AddStack(nil)
@@ -307,33 +309,33 @@ func GetGoldenPrefixImplement(dev go_atomos.ElementDeveloper) *go_atomos.Element
 	}
 	return elem
 }
-func GetGoldenPrefixInterface(dev go_atomos.ElementDeveloper) *go_atomos.ElementInterface {
-	elem := go_atomos.NewInterfaceFromDeveloper(GoldenPrefixName, dev)
-	elem.Config.Messages = map[string]*go_atomos.AtomMessageConfig{
-		"Echo": go_atomos.AtomMessageConfigOf(&GoldenHelloI{}, &GoldenHelloO{}),
-		"Ping": go_atomos.AtomMessageConfigOf(&GoldenGreetingI{}, &GoldenGreetingO{}),
+func GetGoldenPrefixInterface(dev v3.ElementDeveloper) *v3.ElementInterface {
+	elem := v3.NewInterfaceFromDeveloper(GoldenPrefixName, dev)
+	elem.Config.Messages = map[string]*v3.AtomMessageConfig{
+		"Echo": v3.AtomMessageConfigOf(&GoldenHelloI{}, &GoldenHelloO{}),
+		"Ping": v3.AtomMessageConfigOf(&GoldenGreetingI{}, &GoldenGreetingO{}),
 	}
-	elem.ElementSpawner = func(s go_atomos.ElementSelfID, a go_atomos.Atomos, data proto.Message, args ...go_atomos.ArgsForBaseAtomos) error {
+	elem.ElementSpawner = func(s v3.ElementSelfID, a v3.Atomos, data proto.Message, args ...v3.ArgsForBaseAtomos) error {
 		dataT, _ := data.(*GoldenData)
 		e, ok := a.(GoldenPrefixElement)
 		if !ok {
-			return go_atomos.NewErrorf(go_atomos.ErrCodeElementNotImplemented, "Element not implemented, type=(%T)", a)
+			return v3.NewErrorf(v3.ErrCodeElementNotImplemented, "Element not implemented, type=(%T)", a)
 		}
 		return e.Spawn(s, dataT, args...)
 	}
-	elem.AtomSpawner = func(s go_atomos.AtomSelfID, a go_atomos.Atomos, arg, data proto.Message, args ...go_atomos.ArgsForBaseAtomos) error {
+	elem.AtomSpawner = func(s v3.AtomSelfID, a v3.Atomos, arg, data proto.Message, args ...v3.ArgsForBaseAtomos) error {
 		argT, _ := arg.(*GoldenSpawnArg)
 		dataT, _ := data.(*GoldenData)
 		atom, ok := a.(GoldenPrefixAtom)
 		if !ok {
-			return go_atomos.NewErrorf(go_atomos.ErrCodeAtomNotImplemented, "Atom not implemented, type=(%T)", a)
+			return v3.NewErrorf(v3.ErrCodeAtomNotImplemented, "Atom not implemented, type=(%T)", a)
 		}
 		return atom.Spawn(s, argT, dataT, args...)
 	}
-	elem.ElementDecoders = map[string]*go_atomos.IOMessageDecoder{
+	elem.ElementDecoders = map[string]*v3.IOMessageDecoder{
 		"Echo": goldenPrefixElementMessengerValue.Echo().Decoder(&GoldenHelloI{}, &GoldenHelloO{}),
 	}
-	elem.AtomDecoders = map[string]*go_atomos.IOMessageDecoder{
+	elem.AtomDecoders = map[string]*v3.IOMessageDecoder{
 		"Ping": goldenPrefixAtomMessengerValue.Ping().Decoder(&GoldenGreetingI{}, &GoldenGreetingO{}),
 	}
 	return elem
@@ -343,8 +345,8 @@ func GetGoldenPrefixInterface(dev go_atomos.ElementDeveloper) *go_atomos.Element
 
 type goldenPrefixElementMessenger struct{}
 
-func (m goldenPrefixElementMessenger) Echo() go_atomos.Messenger[*GoldenPrefixElementID, *GoldenPrefixAtomID, GoldenPrefixElement, *GoldenHelloI, *GoldenHelloO] {
-	return go_atomos.Messenger[*GoldenPrefixElementID, *GoldenPrefixAtomID, GoldenPrefixElement, *GoldenHelloI, *GoldenHelloO]{Name: "Echo"}
+func (m goldenPrefixElementMessenger) Echo() v3.Messenger[*GoldenPrefixElementID, *GoldenPrefixAtomID, GoldenPrefixElement, *GoldenHelloI, *GoldenHelloO] {
+	return v3.Messenger[*GoldenPrefixElementID, *GoldenPrefixAtomID, GoldenPrefixElement, *GoldenHelloI, *GoldenHelloO]{Name: "Echo"}
 }
 
 var goldenPrefixElementMessengerValue goldenPrefixElementMessenger
@@ -354,8 +356,8 @@ var goldenPrefixElementValue GoldenPrefixElement
 
 type goldenPrefixAtomMessenger struct{}
 
-func (m goldenPrefixAtomMessenger) Ping() go_atomos.Messenger[*GoldenPrefixElementID, *GoldenPrefixAtomID, GoldenPrefixAtom, *GoldenGreetingI, *GoldenGreetingO] {
-	return go_atomos.Messenger[*GoldenPrefixElementID, *GoldenPrefixAtomID, GoldenPrefixAtom, *GoldenGreetingI, *GoldenGreetingO]{Name: "Ping"}
+func (m goldenPrefixAtomMessenger) Ping() v3.Messenger[*GoldenPrefixElementID, *GoldenPrefixAtomID, GoldenPrefixAtom, *GoldenGreetingI, *GoldenGreetingO] {
+	return v3.Messenger[*GoldenPrefixElementID, *GoldenPrefixAtomID, GoldenPrefixAtom, *GoldenGreetingI, *GoldenGreetingO]{Name: "Ping"}
 }
 
 var goldenPrefixAtomMessengerValue goldenPrefixAtomMessenger

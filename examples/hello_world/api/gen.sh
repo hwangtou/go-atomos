@@ -2,8 +2,8 @@
 # Regenerate the Go bindings for hello.proto.
 # Requires protoc, protoc-gen-go and protoc-gen-go-atomos on PATH.
 # Install the plugins with:
-#   go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
-#   go install github.com/hwangtou/go-atomos/protoc-gen-go-atomos@latest
+#   go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.10
+#   go install ./protoc-gen-go-atomos
 set -eu
 cd "$(dirname "$0")"
 

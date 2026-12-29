@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	atomos "github.com/hwangtou/go-atomos"
-	"github.com/hwangtou/go-atomos/atomostest"
-	"github.com/hwangtou/go-atomos/examples/hello_world/api"
+	atomos "github.com/hwangtou/go-atomos/v3"
+	"github.com/hwangtou/go-atomos/v3/atomostest"
+	"github.com/hwangtou/go-atomos/v3/examples/hello_world/api"
 )
 
 // captureScript captures the running process at startup so the test can

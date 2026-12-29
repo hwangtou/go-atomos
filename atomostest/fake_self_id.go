@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	atomos "github.com/hwangtou/go-atomos"
+	atomos "github.com/hwangtou/go-atomos/v3"
 )
 
 // FakeSelfID implements atomos.SelfID for unit-testing Atomos business logic

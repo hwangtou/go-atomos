@@ -3,7 +3,7 @@ package atomos
 import (
 	"time"
 
-	internalclock "github.com/hwangtou/go-atomos/internal/clock"
+	internalclock "github.com/hwangtou/go-atomos/v3/internal/clock"
 )
 
 // Clock supplies time for lifecycle scheduling. Implementations must be safe

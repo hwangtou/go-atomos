@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	atomos "github.com/hwangtou/go-atomos"
+	atomos "github.com/hwangtou/go-atomos/v3"
 )
 
 type memoryClusterFixture struct {

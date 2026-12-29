@@ -18,7 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hwangtou/go-atomos/internal/monitor"
+	"github.com/hwangtou/go-atomos/v3/internal/monitor"
 )
 
 // RuntimeInspector opts an atom or element into authenticated live inspection.

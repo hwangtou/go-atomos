@@ -52,11 +52,11 @@ Requires Go 1.24+.
 
 ## Quickstart
 
-Install the plugins (protoc is required too):
+From a v3 checkout, install the plugins with the same runtime revision. Use protoc 29.3.
 
 ```sh
-go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
-go install github.com/hwangtou/go-atomos/protoc-gen-go-atomos@latest
+go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.10
+go install ./protoc-gen-go-atomos
 ```
 
 Describe your actors in a `.proto` file. The `atomos_method` option declares
@@ -138,7 +138,7 @@ into framework kernel paths fails with `atomos.ErrFrameworkInvalidID`.
 Run the analyzers to catch actor-specific mistakes at build time:
 
 ```sh
-go install github.com/hwangtou/go-atomos/cmd/atomos-vet@latest
+go install ./cmd/atomos-vet
 go vet -vettool=$(which atomos-vet) ./...
 ```
 

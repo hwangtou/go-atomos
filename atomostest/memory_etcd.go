@@ -1,7 +1,7 @@
 package atomostest
 
 import (
-	"github.com/hwangtou/go-atomos/internal/memoryetcd"
+	"github.com/hwangtou/go-atomos/v3/internal/memoryetcd"
 	clientv3 "go.etcd.io/etcd/client/v3"
 )
 

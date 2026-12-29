@@ -14,7 +14,7 @@ import (
 
 	"go.etcd.io/etcd/server/v3/embed"
 
-	atomos "github.com/hwangtou/go-atomos"
+	atomos "github.com/hwangtou/go-atomos/v3"
 )
 
 // reservePort picks an unused loopback TCP port (best effort: the port could

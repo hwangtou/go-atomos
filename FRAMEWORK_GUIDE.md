@@ -72,7 +72,7 @@ package elements
 
 import (
     "myapp/api"
-    "github.com/hwangtou/go-atomos"
+    "github.com/hwangtou/go-atomos/v3"
 )
 
 // PlayerElement implements atomos.ElementDeveloper
@@ -140,7 +140,7 @@ package main
 
 import (
     "myapp/elements"
-    "github.com/hwangtou/go-atomos"
+    "github.com/hwangtou/go-atomos/v3"
 )
 
 type MyMainScript struct{}

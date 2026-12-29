@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hwangtou/go-atomos"
+	"github.com/hwangtou/go-atomos/v3"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"

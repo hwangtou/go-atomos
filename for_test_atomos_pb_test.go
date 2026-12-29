@@ -6,6 +6,8 @@ import (
 	proto "google.golang.org/protobuf/proto"
 )
 
+const _ = GeneratedCodeV3Alpha2
+
 const ForTestAtomosName = "ForTestAtomos"
 
 ////////////////////////////////////

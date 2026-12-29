@@ -1,7 +1,7 @@
 syntax = "proto3";
 
 package atomos;
-option go_package = "github.com/hwangtou/go-atomos;atomos";
+option go_package = "github.com/hwangtou/go-atomos/v3;atomos";
 
 import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";

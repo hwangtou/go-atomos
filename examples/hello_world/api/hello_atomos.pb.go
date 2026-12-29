@@ -3,9 +3,11 @@
 package api
 
 import (
-	go_atomos "github.com/hwangtou/go-atomos"
+	v3 "github.com/hwangtou/go-atomos/v3"
 	proto "google.golang.org/protobuf/proto"
 )
+
+const _ = v3.GeneratedCodeV3Alpha2
 
 const GreeterName = "Greeter"
 
@@ -16,18 +18,18 @@ const GreeterName = "Greeter"
 // GreeterElement is the atomos implements of Greeter element.
 
 type GreeterElement interface {
-	go_atomos.Atomos
-	Spawn(self go_atomos.ElementSelfID, data *HelloData, args ...go_atomos.ArgsForBaseAtomos) error
+	v3.Atomos
+	Spawn(self v3.ElementSelfID, data *HelloData, args ...v3.ArgsForBaseAtomos) error
 }
 
 // GreeterAtom is the atomos implements of Greeter atom.
 
 type GreeterAtom interface {
-	go_atomos.Atomos
+	v3.Atomos
 
-	Spawn(self go_atomos.AtomSelfID, arg *HelloSpawnArg, data *HelloData, args ...go_atomos.ArgsForBaseAtomos) error
+	Spawn(self v3.AtomSelfID, arg *HelloSpawnArg, data *HelloData, args ...v3.ArgsForBaseAtomos) error
 
-	SayHello(from go_atomos.ID, in *HelloRequest) (out *HelloReply, err error)
+	SayHello(from v3.ID, in *HelloRequest) (out *HelloReply, err error)
 }
 
 ////////////////////////////////////
@@ -37,14 +39,14 @@ type GreeterAtom interface {
 // Element: Greeter
 
 type GreeterElementID struct {
-	go_atomos.ID
-	*go_atomos.IDTracker
+	v3.ID
+	*v3.IDTracker
 }
 
 func (c *GreeterElementID) String() string { return c.ID.String() }
 
 // Get element id of a node.
-func GetGreeterElementID(c go_atomos.CosmosNode) (*GreeterElementID, error) {
+func GetGreeterElementID(c v3.CosmosNode) (*GreeterElementID, error) {
 	ca, err := c.CosmosGetElementID(GreeterName)
 	if err != nil {
 		return nil, err
@@ -55,14 +57,14 @@ func GetGreeterElementID(c go_atomos.CosmosNode) (*GreeterElementID, error) {
 // Atom: Greeter
 
 type GreeterAtomID struct {
-	go_atomos.ID
-	*go_atomos.IDTracker
+	v3.ID
+	*v3.IDTracker
 }
 
 func (c *GreeterAtomID) String() string { return c.ID.String() }
 
 // Create (spawn) an atom in a node and return the AtomID.
-func SpawnGreeterAtom(caller go_atomos.SelfID, c go_atomos.CosmosNode, name string, arg *HelloSpawnArg, ext ...go_atomos.ArgsForBaseAtomos) (*GreeterAtomID, error) {
+func SpawnGreeterAtom(caller v3.SelfID, c v3.CosmosNode, name string, arg *HelloSpawnArg, ext ...v3.ArgsForBaseAtomos) (*GreeterAtomID, error) {
 	id, tracker, err := c.CosmosSpawnAtom(caller, GreeterName, name, arg, ext...)
 	if id == nil {
 		return nil, err
@@ -71,7 +73,7 @@ func SpawnGreeterAtom(caller go_atomos.SelfID, c go_atomos.CosmosNode, name stri
 }
 
 // Get atom id of a node.
-func GetGreeterAtomID(c go_atomos.CosmosNode, name string) (*GreeterAtomID, error) {
+func GetGreeterAtomID(c v3.CosmosNode, name string) (*GreeterAtomID, error) {
 	ca, tracker, err := c.CosmosGetAtomID(GreeterName, name)
 	if err != nil {
 		return nil, err
@@ -80,23 +82,23 @@ func GetGreeterAtomID(c go_atomos.CosmosNode, name string) (*GreeterAtomID, erro
 }
 
 // Sync
-func (c *GreeterAtomID) SayHello(callerID go_atomos.SelfID, in *HelloRequest, ext ...go_atomos.ArgsForBaseAtomos) (out *HelloReply, err error) {
+func (c *GreeterAtomID) SayHello(callerID v3.SelfID, in *HelloRequest, ext ...v3.ArgsForBaseAtomos) (out *HelloReply, err error) {
 	return greeterAtomMessengerValue.SayHello().SyncAtom(c, callerID, in, ext...)
 }
 
 // Async
-func (c *GreeterAtomID) AsyncSayHello(callerID go_atomos.SelfID, in *HelloRequest, callback func(out *HelloReply, err error), ext ...go_atomos.ArgsForBaseAtomos) error {
+func (c *GreeterAtomID) AsyncSayHello(callerID v3.SelfID, in *HelloRequest, callback func(out *HelloReply, err error), ext ...v3.ArgsForBaseAtomos) error {
 	return greeterAtomMessengerValue.SayHello().AsyncAtom(c, callerID, in, callback, ext...)
 }
 
 // Atomos Interface
 
-func GetGreeterImplement(dev go_atomos.ElementDeveloper) *go_atomos.ElementImplementation {
-	elem := go_atomos.NewImplementationFromDeveloper(dev)
+func GetGreeterImplement(dev v3.ElementDeveloper) *v3.ElementImplementation {
+	elem := v3.NewImplementationFromDeveloper(dev)
 	elem.Interface = GetGreeterInterface(dev)
-	elem.ElementHandlers = map[string]go_atomos.MessageHandler{}
-	elem.AtomHandlers = map[string]go_atomos.MessageHandler{
-		"SayHello": func(from go_atomos.ID, to go_atomos.Atomos, in proto.Message) (proto.Message, error) {
+	elem.ElementHandlers = map[string]v3.MessageHandler{}
+	elem.AtomHandlers = map[string]v3.MessageHandler{
+		"SayHello": func(from v3.ID, to v3.Atomos, in proto.Message) (proto.Message, error) {
 			a, i, err := greeterAtomMessengerValue.SayHello().ExecuteAtom(to, in)
 			if err != nil {
 				return nil, err.AddStack(nil)
@@ -106,30 +108,30 @@ func GetGreeterImplement(dev go_atomos.ElementDeveloper) *go_atomos.ElementImple
 	}
 	return elem
 }
-func GetGreeterInterface(dev go_atomos.ElementDeveloper) *go_atomos.ElementInterface {
-	elem := go_atomos.NewInterfaceFromDeveloper(GreeterName, dev)
-	elem.Config.Messages = map[string]*go_atomos.AtomMessageConfig{
-		"SayHello": go_atomos.AtomMessageConfigOf(&HelloRequest{}, &HelloReply{}),
+func GetGreeterInterface(dev v3.ElementDeveloper) *v3.ElementInterface {
+	elem := v3.NewInterfaceFromDeveloper(GreeterName, dev)
+	elem.Config.Messages = map[string]*v3.AtomMessageConfig{
+		"SayHello": v3.AtomMessageConfigOf(&HelloRequest{}, &HelloReply{}),
 	}
-	elem.ElementSpawner = func(s go_atomos.ElementSelfID, a go_atomos.Atomos, data proto.Message, args ...go_atomos.ArgsForBaseAtomos) error {
+	elem.ElementSpawner = func(s v3.ElementSelfID, a v3.Atomos, data proto.Message, args ...v3.ArgsForBaseAtomos) error {
 		dataT, _ := data.(*HelloData)
 		e, ok := a.(GreeterElement)
 		if !ok {
-			return go_atomos.NewErrorf(go_atomos.ErrCodeElementNotImplemented, "Element not implemented, type=(%T)", a)
+			return v3.NewErrorf(v3.ErrCodeElementNotImplemented, "Element not implemented, type=(%T)", a)
 		}
 		return e.Spawn(s, dataT, args...)
 	}
-	elem.AtomSpawner = func(s go_atomos.AtomSelfID, a go_atomos.Atomos, arg, data proto.Message, args ...go_atomos.ArgsForBaseAtomos) error {
+	elem.AtomSpawner = func(s v3.AtomSelfID, a v3.Atomos, arg, data proto.Message, args ...v3.ArgsForBaseAtomos) error {
 		argT, _ := arg.(*HelloSpawnArg)
 		dataT, _ := data.(*HelloData)
 		atom, ok := a.(GreeterAtom)
 		if !ok {
-			return go_atomos.NewErrorf(go_atomos.ErrCodeAtomNotImplemented, "Atom not implemented, type=(%T)", a)
+			return v3.NewErrorf(v3.ErrCodeAtomNotImplemented, "Atom not implemented, type=(%T)", a)
 		}
 		return atom.Spawn(s, argT, dataT, args...)
 	}
-	elem.ElementDecoders = map[string]*go_atomos.IOMessageDecoder{}
-	elem.AtomDecoders = map[string]*go_atomos.IOMessageDecoder{
+	elem.ElementDecoders = map[string]*v3.IOMessageDecoder{}
+	elem.AtomDecoders = map[string]*v3.IOMessageDecoder{
 		"SayHello": greeterAtomMessengerValue.SayHello().Decoder(&HelloRequest{}, &HelloReply{}),
 	}
 	return elem
@@ -146,8 +148,8 @@ var greeterElementValue GreeterElement
 
 type greeterAtomMessenger struct{}
 
-func (m greeterAtomMessenger) SayHello() go_atomos.Messenger[*GreeterElementID, *GreeterAtomID, GreeterAtom, *HelloRequest, *HelloReply] {
-	return go_atomos.Messenger[*GreeterElementID, *GreeterAtomID, GreeterAtom, *HelloRequest, *HelloReply]{Name: "SayHello"}
+func (m greeterAtomMessenger) SayHello() v3.Messenger[*GreeterElementID, *GreeterAtomID, GreeterAtom, *HelloRequest, *HelloReply] {
+	return v3.Messenger[*GreeterElementID, *GreeterAtomID, GreeterAtom, *HelloRequest, *HelloReply]{Name: "SayHello"}
 }
 
 var greeterAtomMessengerValue greeterAtomMessenger

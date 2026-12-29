@@ -5353,7 +5353,7 @@ const file_atomos_proto_rawDesc = "" +
 	"LookupAtom\x12!.atomos.CosmosRemoteLookupAtomReq\x1a!.atomos.CosmosRemoteLookupAtomRsp\"\x00\x12f\n" +
 	"\x10GetAtomOperation\x12'.atomos.CosmosRemoteGetAtomOperationReq\x1a'.atomos.CosmosRemoteGetAtomOperationRsp\"\x00\x12Z\n" +
 	"\fTakeoverAtom\x12#.atomos.CosmosRemoteTakeoverAtomReq\x1a#.atomos.CosmosRemoteTakeoverAtomRsp\"\x00:b\n" +
-	"\ratomos_method\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\x0e2\x18.atomos.AtomosMethodTypeR\fatomosMethod\x88\x01\x01B&Z$github.com/hwangtou/go-atomos;atomosb\x06proto3"
+	"\ratomos_method\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\x0e2\x18.atomos.AtomosMethodTypeR\fatomosMethod\x88\x01\x01B)Z'github.com/hwangtou/go-atomos/v3;atomosb\x06proto3"
 
 var (
 	file_atomos_proto_rawDescOnce sync.Once

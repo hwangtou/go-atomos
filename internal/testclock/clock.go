@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hwangtou/go-atomos/internal/clock"
+	"github.com/hwangtou/go-atomos/v3/internal/clock"
 )
 
 // VirtualClock is a deterministic Clock. Timers fire only when Advance or

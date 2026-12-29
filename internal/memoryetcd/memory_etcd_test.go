@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/hwangtou/go-atomos/internal/testclock"
+	"github.com/hwangtou/go-atomos/v3/internal/testclock"
 	clientv3 "go.etcd.io/etcd/client/v3"
 )
 

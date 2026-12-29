@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hwangtou/go-atomos/internal/testclock"
+	"github.com/hwangtou/go-atomos/v3/internal/testclock"
 )
 
 func TestDST_RetryBackoff(t *testing.T) {

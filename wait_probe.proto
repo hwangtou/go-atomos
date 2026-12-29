@@ -1,6 +1,6 @@
 syntax = "proto3";
 package atomos;
-option go_package = "github.com/hwangtou/go-atomos;atomos";
+option go_package = "github.com/hwangtou/go-atomos/v3;atomos";
 import "atomos.proto";
 
 // One hop only. The initiator bounds traversal and revalidates the wait IDs.

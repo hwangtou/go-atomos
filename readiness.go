@@ -3,7 +3,7 @@ package atomos
 import (
 	"strconv"
 
-	"github.com/hwangtou/go-atomos/internal/monitor"
+	"github.com/hwangtou/go-atomos/v3/internal/monitor"
 )
 
 // ClusterReadiness describes process liveness, existing work and new placement.

@@ -10,8 +10,8 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/multichecker"
 
-	"github.com/hwangtou/go-atomos/cmd/atomos-vet/deferrelease"
-	"github.com/hwangtou/go-atomos/cmd/atomos-vet/syncdeadlock"
+	"github.com/hwangtou/go-atomos/v3/cmd/atomos-vet/deferrelease"
+	"github.com/hwangtou/go-atomos/v3/cmd/atomos-vet/syncdeadlock"
 )
 
 func main() {

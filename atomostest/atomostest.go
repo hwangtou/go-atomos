@@ -31,7 +31,7 @@ import (
 	"os"
 	"testing"
 
-	atomos "github.com/hwangtou/go-atomos"
+	atomos "github.com/hwangtou/go-atomos/v3"
 )
 
 // Run starts an Atomos Cosmos process for a test. The runnable must already

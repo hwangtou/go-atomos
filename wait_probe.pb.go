@@ -146,7 +146,7 @@ const file_wait_probe_proto_rawDesc = "" +
 	"\x06target\x18\x02 \x01(\v2\x0e.atomos.IDInfoR\x06target\x12'\n" +
 	"\x0fincoming_queued\x18\x03 \x01(\bR\x0eincomingQueued2<\n" +
 	"\tWaitProbe\x12/\n" +
-	"\aInspect\x12\x11.atomos.WaitQuery\x1a\x11.atomos.WaitStateB&Z$github.com/hwangtou/go-atomos;atomosb\x06proto3"
+	"\aInspect\x12\x11.atomos.WaitQuery\x1a\x11.atomos.WaitStateB)Z'github.com/hwangtou/go-atomos/v3;atomosb\x06proto3"
 
 var (
 	file_wait_probe_proto_rawDescOnce sync.Once

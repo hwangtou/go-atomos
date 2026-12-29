@@ -3,8 +3,8 @@ package main
 import (
 	"google.golang.org/protobuf/proto"
 
-	atomos "github.com/hwangtou/go-atomos"
-	"github.com/hwangtou/go-atomos/examples/hello_world/api"
+	atomos "github.com/hwangtou/go-atomos/v3"
+	"github.com/hwangtou/go-atomos/v3/examples/hello_world/api"
 )
 
 // greeterDeveloper is the ElementDeveloper factory for the Greeter element:
