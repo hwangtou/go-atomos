@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -47,7 +48,44 @@ type rcInterval struct {
 	Seconds, CallsPerSecond, P99Millis float64
 }
 
+// The three stages belong to the same synchronous request. GC overlap
+// covers recorded stop-the-world pauses, not concurrent marking. Throttling
+// is a cgroup-wide delta since the preceding sample, not a causal label.
+type rcSlowCall struct {
+	AtSeconds, TotalMS, BeforeQueueMS, QueueMS, AfterDequeueMS, GCOverlapMS float64
+	ThrottlePeriodsSinceSample                                              int64
+}
+
+func rcThrottle() int64 {
+	for _, line := range strings.Split(rcPath("/sys/fs/cgroup/cpu.stat"), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 2 && fields[0] == "nr_throttled" {
+			if n, e := strconv.ParseInt(fields[1], 10, 64); e == nil {
+				return n
+			}
+		}
+	}
+	return -1
+}
+func rcOverlap(m *runtime.MemStats, at, now time.Time) float64 {
+	var ns int64
+	for i, end := range m.PauseEnd {
+		if end == 0 {
+			continue
+		}
+		left := max(at.UnixNano(), int64(end)-int64(m.PauseNs[i]))
+		right := min(now.UnixNano(), int64(end))
+		if right > left {
+			ns += right - left
+		}
+	}
+	return float64(ns) / 1e6
+}
+
 type rcLoadResult struct {
+	SlowCalls                                                         uint64
+	SlowThresholdMS                                                   float64
+	Slowest                                                           []rcSlowCall
 	Windows                                                           []rcInterval
 	Calls                                                             uint64
 	Seconds, CallsPerSecond, P99Millis, MaxMillis                     float64
@@ -190,7 +228,8 @@ func rcMeasure(t *testing.T, ee *embeddedEtcd, owner, peer *CosmosProcess, remot
 		t.Fatal(e)
 	}
 	var latency, queue rcHistogram
-	sent := make(map[*mail]time.Time)
+	// Single synchronous caller, one outstanding greeting at most.
+	var admittedAt, dispatchedAt time.Time
 	box := local.atomos.mailbox
 	box.mutex.Lock()
 	box.observeQueue = func(m *mail, admitted bool) {
@@ -198,16 +237,22 @@ func rcMeasure(t *testing.T, ee *embeddedEtcd, owner, peer *CosmosProcess, remot
 			return
 		}
 		if admitted {
-			sent[m] = time.Now()
-		} else if at, ok := sent[m]; ok {
-			queue.add(time.Since(at))
-			delete(sent, m)
+			admittedAt = time.Now()
+		} else {
+			dispatchedAt = time.Now()
+			queue.add(dispatchedAt.Sub(admittedAt))
 		}
 	}
 	box.mutex.Unlock()
 	defer func() { box.mutex.Lock(); box.observeQueue = nil; box.mutex.Unlock() }()
 
 	var result rcLoadResult
+	threshold := 2 * time.Millisecond
+	if remote {
+		threshold = 10 * time.Millisecond
+	}
+	result.SlowThresholdMS = float64(threshold) / 1e6
+	throttled := rcThrottle()
 	before := rcEtcd(t, ee.endpoint)
 	control := func() int64 { return owner.lifecycle.controlReads.Load() + peer.lifecycle.controlReads.Load() }
 	reads := control()
@@ -218,12 +263,38 @@ func rcMeasure(t *testing.T, ee *embeddedEtcd, owner, peer *CosmosProcess, remot
 	for {
 		if !time.Now().Before(next) {
 			result.sample(t, ee, owner, peer)
+			throttled = rcThrottle()
 			// Sample at a different cadence than the one-second watch probes.
 			next = next.Add(307 * time.Millisecond)
 		}
 		at := time.Now()
 		call()
 		now := time.Now()
+		if elapsed := now.Sub(at); elapsed >= threshold {
+			result.SlowCalls++
+			if len(result.Slowest) < 8 || float64(elapsed)/1e6 > result.Slowest[7].TotalMS {
+				box.mutex.Lock()
+				enter, leave := admittedAt, dispatchedAt
+				box.mutex.Unlock()
+				if enter.Before(at) || leave.Before(enter) || leave.After(now) {
+					t.Fatal("unmatched mailbox observation")
+				}
+				var m runtime.MemStats
+				runtime.ReadMemStats(&m)
+				periods := rcThrottle()
+				if periods < 0 || throttled < 0 {
+					periods = -1
+				} else {
+					periods -= throttled
+				}
+				slow := rcSlowCall{now.Sub(start).Seconds(), float64(elapsed) / 1e6, float64(enter.Sub(at)) / 1e6, float64(leave.Sub(enter)) / 1e6, float64(now.Sub(leave)) / 1e6, rcOverlap(&m, at, now), periods}
+				result.Slowest = append(result.Slowest, slow)
+				sort.Slice(result.Slowest, func(i, j int) bool { return result.Slowest[i].TotalMS > result.Slowest[j].TotalMS })
+				if len(result.Slowest) > 8 {
+					result.Slowest = result.Slowest[:8]
+				}
+			}
+		}
 		latency.add(now.Sub(at))
 		window.add(now.Sub(at))
 		if now.Sub(windowStart) >= 10*time.Second || !now.Before(end) {
@@ -311,4 +382,15 @@ func TestReleaseLoad(t *testing.T) {
 		}
 	}
 	fmt.Println(string(raw))
+}
+
+func TestRC2GCOverlap(t *testing.T) {
+	var m runtime.MemStats
+	m.PauseEnd[0] = 5e6
+	m.PauseNs[0] = 3e6
+	m.PauseEnd[1] = 11e6
+	m.PauseNs[1] = 4e6
+	if got := rcOverlap(&m, time.Unix(0, 3e6), time.Unix(0, 8e6)); got != 3 {
+		t.Fatal(got)
+	}
 }
