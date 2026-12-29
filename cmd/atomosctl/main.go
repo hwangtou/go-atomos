@@ -26,7 +26,11 @@ commands:
   ui       <nodes>  launch local browser console
   inspect  <addr> <element> <atom|->
   edit     <addr> <element> <atom|-> <revision> <json-file|->
-  <nodes> is a comma-separated list of trusted node URLs.
+  cluster <nodes>   topology, shard directory, moves, audit and wait paths
+  preview <nodes> <target> <shard> preview|cancel
+  apply   <nodes> <target> <shard> preview|cancel <revision>
+  <nodes> is a comma-separated list of trusted origins or @registry.json.
+  Set ATOMOS_ADMIN_TOKEN separately to approve a move or cancellation.
   Use ATOMOS_DEBUG_TOKEN for reads and additionally ATOMOS_EDITOR_TOKEN for edits.
   schema   <addr>   element message schema (JSON)
   metrics  <addr>   Prometheus exposition text
@@ -44,7 +48,7 @@ func main() {
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
-		case "list", "watch", "snapshot", "ui", "inspect", "edit":
+		case "cluster", "preview", "apply", "list", "watch", "snapshot", "ui", "inspect", "edit":
 			return managerCLI(args, stdout, stderr)
 		}
 	}

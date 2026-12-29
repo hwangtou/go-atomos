@@ -58,6 +58,9 @@
               ><button data-tab="Nodes">Nodes</button
               ><button data-tab="Waits">Active waits</button
               ><button data-tab="Events">Events</button>
+              <button data-tab="Shards">Shards</button>
+              <button data-tab="Directory">Directory</button>
+              <button data-tab="Changes">Audit</button>
             </nav>
             <input
               type="search"
@@ -81,6 +84,23 @@
         </div>
       </main>
     </div>
+    <dialog id="move">
+      <div class="heading">
+        <div><small id="moveScope"></small><h2 id="moveTitle">Shard handoff</h2></div>
+        <button id="dismissMove">Close</button>
+      </div>
+      <label for="destination">Destination or rollback</label>
+      <div class="buttons">
+        <select id="destination" required></select>
+        <button id="previewMove">Preview</button>
+      </div>
+      <p id="planSummary" role="status"></p>
+      <ul id="planActors"></ul>
+      <div id="blockers"></div>
+      <div class="buttons">
+        <button id="approveMove" class="primary" hidden>Approve move</button>
+      </div>
+    </dialog>
     <dialog id="detail">
       <div class="heading">
         <div>

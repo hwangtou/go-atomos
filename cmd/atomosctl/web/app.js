@@ -81,6 +81,9 @@ function render() {
   $("peers").textContent = missing.size
     ? "Peers without live endpoints: " + [...missing].join(", ")
     : "";
+  for (const n of list) {
+    if (n.ClusterError) $("peers").append(" · " + n.Node + " · " + n.ClusterError);
+  }
   $("heading").textContent =
     selected < 0
       ? "All nodes"
@@ -144,10 +147,15 @@ function render() {
       "Uptime",
       "Goroutines",
       "Heap",
+      "Peers",
+      "Capacity",
       "Address",
     ],
     Actors: ["Actor", "Node", "Element", "State", "Queue", "Activity", ""],
-    Waits: ["Caller", "Target", "Kind", "Method", "Waiting", "Node"],
+    Waits: ["Caller", "Target", "Kind", "Method", "Waiting", "Node", "Observed path"],
+    Shards: ["Cosmos", "Shard", "Owner", "Fence", "Actors", "Target", "Phase", "Status", ""],
+    Directory: ["Cosmos", "Actor", "Element", "Node", "Shard", "Recovery", "Status"],
+    Changes: ["Time", "Cosmos", "Shard", "Source", "Target", "Operator", "Phase", "Operation"],
     Events: ["Time", "Node", "Event", "Target", "Method", "Chain"],
   };
   const head = el("tr");
@@ -179,16 +187,26 @@ function render() {
             uptime,
             n.Goroutines,
             (n.HeapBytes / 1048576).toFixed(1) + " MiB",
+            n.Peers?.join(", ") || "—",
+            n.Managed ? (n.Actors || []).filter(a => a.Atom).length + " / " + (n.Capacity || "∞") : "—",
             Address,
           ]
-        : ["—", "—", failure, "—", "—", "—", "—", "—", "—", Address];
+        : ["—", "—", failure, "—", "—", "—", "—", "—", "—", "—", "—", Address];
       if (matches(cells)) rows.push({ cells, n, i });
     });
   }
-  for (const { n, i } of scope)
-    for (const a of n[tab] || []) {
+  const seen = new Set();
+  for (const { n, i } of scope) {
+    if (["Shards", "Directory", "Changes"].includes(tab)) {
+      if (!n.Managed || seen.has(n.Cosmos)) continue;
+      seen.add(n.Cosmos);
+    }
+    for (const [index, a] of (n[tab] || []).entries()) {
       const cells =
-        tab === "Actors"
+        tab === "Shards" ? [n.Cosmos, a.Shard, a.Owner || "Unowned", a.Fence || "—", a.Actors, a.Target || "—", a.Phase || "Stable", a.Failure || (a.Owner ? "—" : "Recovery required")]
+        : tab === "Directory" ? [n.Cosmos, a.Atom, a.Element, a.Node, a.Shard, a.Recovery, a.State]
+        : tab === "Changes" ? [new Date(a.Updated).toLocaleString(), n.Cosmos, a.Shard, a.Source, a.Target, a.Operator, a.Phase, a.ID]
+        : tab === "Actors"
           ? [
               a.Atom || "· Element",
               n.Node,
@@ -200,7 +218,7 @@ function render() {
                 : "Idle " + Math.floor(a.IdleMS / 1000) + "s",
             ]
           : tab === "Waits"
-            ? [a.From, a.To, a.Kind, a.Method, a.ElapsedMS + " ms", n.Node]
+            ? [a.From, a.To, a.Kind, a.Method, a.ElapsedMS + " ms", n.Node, n.WaitPaths?.[index] || "—"]
             : [
                 new Date(a.Time).toLocaleTimeString(),
                 n.Node,
@@ -211,6 +229,7 @@ function render() {
               ];
       if (matches(cells)) rows.push({ cells, a, n, i });
     }
+  }
   if (tab === "Events") rows.sort((x, y) => y.a.Time.localeCompare(x.a.Time));
   const size = 50;
   page = Math.min(page, Math.max(0, Math.ceil(rows.length / size) - 1));
@@ -236,6 +255,11 @@ function render() {
       td.append(btn("Inspect", () => inspect(i, n, a)));
       tr.append(td);
     }
+    if (tab === "Shards") {
+      const td = el("td");
+      td.append(btn("Plan", () => openMove(n.Cosmos, a)));
+      tr.append(td);
+    }
     $("items").append(tr);
   }
   $("empty").textContent = rows.length
@@ -245,6 +269,9 @@ function render() {
       : $("search").value
         ? "No matching rows"
         : {
+            Shards: "No managed shards reported",
+            Directory: "No registered actors",
+            Changes: "No recorded shard changes",
             Actors: "No live actors",
             Waits: "No active blocking calls",
             Events: "No events recorded",
@@ -416,3 +443,76 @@ refresh();
 setInterval(() => {
   if (!paused && !document.hidden) refresh();
 }, 2000);
+
+// Bind each preview to the selected trusted endpoint and invalidate it on
+// every selection change, including while an earlier request is in flight.
+function openMove(cosmos, shard) {
+  const modal = $("move"), select = $("destination"), approve = $("approveMove");
+  let generation = 0;
+  $("moveScope").textContent = cosmos + " · " + (shard.Owner || "Unowned");
+  $("moveTitle").textContent = "Shard " + shard.Shard + " · " + shard.Actors + " actors";
+  select.replaceChildren(new Option("Choose a target…", ""));
+  const choices = new Map();
+  nodes.forEach(({Runtime: n}, i) => {
+    if (!n?.Managed || n.Cosmos !== cosmos) return;
+    const cancel = n.Node === shard.Owner;
+    if (cancel && !["planned", "quiesced", "checkpointed"].includes(shard.Phase)) return;
+    const item = new Option(cancel ? "Cancel move on " + n.Node : n.Node, String(i));
+    item.disabled = !cancel && !n.Readiness?.Placement;
+    select.add(item);
+    choices.set(String(i), {node: i, target: n.Node, action: cancel ? "cancel" : "preview", shard: shard.Shard});
+  });
+  function reset() {
+    generation++;
+    $("previewMove").disabled = !select.value;
+    $("planActors").replaceChildren();
+    $("blockers").replaceChildren();
+    $("planSummary").textContent = "Preview the affected actors and any blockers before approval.";
+    approve.hidden = true;
+    approve.onclick = null;
+  }
+  reset();
+  select.onchange = reset;
+  modal.onclose = reset;
+  $("dismissMove").onclick = () => modal.close();
+  $("previewMove").onclick = async () => {
+    reset();
+    const turn = generation, choice = choices.get(select.value);
+    if (!choice) return;
+    const path = "/shard?" + new URLSearchParams(choice);
+    $("planSummary").textContent = "Checking ownership and eligibility…";
+    try {
+      const plan = await request(path);
+      if (turn !== generation) return;
+      const canApply = nodes[choice.node]?.Runtime?.Administer;
+      $("planSummary").textContent = plan.Action + " · " + plan.Source + " → " + plan.Target +
+        " · fence " + plan.Fence + (canApply ? "" : " · Preview only");
+      for (const actor of plan.Actors || []) {
+        $("planActors").append(el("li", actor.Element + " / " + actor.Atom + " · " + actor.Mode));
+      }
+      for (const reason of plan.Blockers || []) $("blockers").append(el("p", reason, "bad"));
+      if (plan.Blockers?.length || !canApply) return;
+      approve.textContent = plan.Action === "cancel" ? "Approve cancellation" :
+        plan.Action === "recover" ? "Approve recovery" : "Approve move";
+      approve.hidden = false;
+      approve.onclick = async () => {
+        approve.hidden = true;
+        $("previewMove").disabled = true;
+        try {
+          const state = await request(path, {
+            method: "POST",
+            headers: {"If-Match": JSON.stringify(plan.Revision)}
+          });
+          if (turn !== generation) return;
+          $("planSummary").textContent = "Operation " + state.ID + " · " + state.Phase + ". Follow progress in Shards.";
+          await refresh();
+        } catch (e) {
+          if (turn === generation) $("planSummary").textContent = e.message;
+        }
+      };
+    } catch (e) {
+      if (turn === generation) $("planSummary").textContent = e.message;
+    }
+  };
+  modal.showModal();
+}

@@ -90,6 +90,11 @@ func (ds *debugServer) runtimeSnapshot() monitor.Node {
 	}
 	p.cluster.remoteMutex.RUnlock()
 	sort.Strings(n.Peers)
+	if ds.authRequired && p.lifecycle.managed() {
+		if p.lifecycle.managementSnapshot(&n) != nil {
+			n.ClusterError = "Authoritative directory unavailable"
+		}
+	}
 	p.history.Lock()
 	n.Events = append(n.Events, p.history.recent...)
 	p.history.Unlock()

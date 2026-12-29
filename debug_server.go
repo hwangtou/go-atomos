@@ -101,6 +101,8 @@ func startDebugServer(p *CosmosProcess, addr string) *debugServer {
 		mux.HandleFunc("GET "+path, ds.handleRuntime)
 	}
 	mux.HandleFunc("GET /actor", ds.handleActor)
+	mux.HandleFunc("GET /shard", ds.handleShard)
+	mux.HandleFunc("POST /shard", ds.handleShard)
 	mux.HandleFunc("PUT /actor", ds.handleActor)
 	mux.HandleFunc("/schema", ds.handleSchema)
 	mux.HandleFunc("/metrics", ds.handleMetrics)

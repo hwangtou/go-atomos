@@ -14,6 +14,14 @@ type Readiness struct {
 
 // Node is a point-in-time runtime inventory.
 type Node struct {
+	Managed, Administer          bool
+	Directory                    []DirectoryEntry
+	Shards                       []ShardStatus
+	Changes                      []Change
+	WaitPaths                    []string
+	Weight                       uint32
+	Capacity                     int
+	ClusterError                 string
 	Readiness                    Readiness
 	Cosmos, Node, Startup, State string
 	Peers                        []string
@@ -55,4 +63,23 @@ type View struct {
 	Revision string
 	Data     json.RawMessage
 	Editable bool
+}
+
+// DirectoryEntry is a durable actor record, including unavailable actors.
+type DirectoryEntry struct {
+	Element, Atom, Node, Recovery, State string
+	Shard                                uint32
+}
+
+// ShardStatus separates authoritative routing from a proposed destination.
+type ShardStatus struct {
+	Shard                                           uint32
+	Owner, Fence, Target, Phase, Operation, Failure string
+	Actors                                          int
+}
+
+// Change is one phase of an approved operation.
+type Change struct {
+	ID, Operator, Source, Target, Phase, Failure, Updated string
+	Shard                                                 uint32
 }

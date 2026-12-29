@@ -399,3 +399,23 @@ textarea {
     margin: 0;
   }
 }
+
+.tools, nav { flex-wrap: wrap; }
+#move { width: min(540px, 92vw); }
+#move label { display: block; margin: 18px 0 6px; color: var(--soft); }
+#move select {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: inherit;
+  padding: 10px;
+  font: inherit;
+}
+#move .buttons { margin: 8px 0; }
+#planSummary { margin: 18px 0; overflow-wrap: anywhere; }
+#planActors { max-height: 32vh; overflow: auto; padding-left: 20px; }
+#planActors li { padding: 6px 0; overflow-wrap: anywhere; }
+#blockers p { margin-bottom: 8px; }
+#approveMove[hidden] { display: none; }

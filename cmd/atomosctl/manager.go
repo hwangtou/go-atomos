@@ -27,13 +27,27 @@ import (
 var assets embed.FS
 
 type fleet struct {
-	nodes         []string
-	token, editor string
-	client        *http.Client
+	nodes                []string
+	token, editor, admin string
+	registry             []endpoint
+	client               *http.Client
 }
 
 func newFleet(list string) (*fleet, error) {
 	f := &fleet{token: strings.TrimSpace(os.Getenv("ATOMOS_DEBUG_TOKEN")), editor: strings.TrimSpace(os.Getenv("ATOMOS_EDITOR_TOKEN")), client: &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	f.admin = strings.TrimSpace(os.Getenv("ATOMOS_ADMIN_TOKEN"))
+	if strings.HasPrefix(list, "@") {
+		entries, e := registry(list[1:])
+		if e != nil {
+			return nil, e
+		}
+		f.registry = entries
+		var origins []string
+		for _, v := range entries {
+			origins = append(origins, v.URL)
+		}
+		list = strings.Join(origins, ",")
+	}
 	for _, s := range strings.Split(list, ",") {
 		if !strings.Contains(s, "://") {
 			s = "http://" + s
@@ -54,12 +68,26 @@ func (f *fleet) request(ctx context.Context, i int, method, path, tag string, da
 	if i < 0 || i >= len(f.nodes) {
 		return 404, []byte("unknown node")
 	}
+	if len(f.registry) > 0 && path != "/runtime" {
+		status, b := f.request(ctx, i, "GET", "/runtime", "", nil)
+		var expected monitor.Node
+		if status != 200 || json.Unmarshal(b, &expected) != nil || !f.matches(i, expected.Cosmos, expected.Node) {
+			return 409, []byte("trusted registry identity unavailable or changed")
+		}
+	}
 	req, err := http.NewRequestWithContext(ctx, method, f.nodes[i]+path, bytes.NewReader(data))
 	if err != nil {
 		return 400, []byte("invalid address")
 	}
 	if f.token != "" {
 		req.Header.Set("Authorization", "Bearer "+f.token)
+	}
+	if method == "POST" {
+		if f.admin == "" || f.admin == f.token || f.admin == f.editor {
+			return 403, []byte("a separate ATOMOS_ADMIN_TOKEN is required")
+		}
+		req.Header.Set("X-Atomos-Admin", f.admin)
+		req.Header.Set("If-Match", tag)
 	}
 	if method == "PUT" {
 		if f.editor == "" {
@@ -82,6 +110,7 @@ func (f *fleet) request(ctx context.Context, i int, method, path, tag string, da
 }
 
 type nodeResult struct {
+	Missing []string
 	Address string
 	Error   string
 	Runtime *monitor.Node
@@ -104,6 +133,11 @@ func (f *fleet) poll(ctx context.Context) []nodeResult {
 				out[i].Error = fmt.Sprintf("Unavailable (HTTP %d)", status)
 				return
 			}
+			if !f.matches(i, n.Cosmos, n.Node) {
+				out[i].Error = "registry identity mismatch"
+				return
+			}
+			n.Administer = n.Administer && f.admin != "" && f.admin != f.token && f.admin != f.editor
 			for j := range n.Actors {
 				n.Actors[j].Edit = n.Actors[j].Edit && f.editor != ""
 			}
@@ -111,6 +145,7 @@ func (f *fleet) poll(ctx context.Context) []nodeResult {
 		}()
 	}
 	wg.Wait()
+	joinWaits(out)
 	return out
 }
 
@@ -127,6 +162,8 @@ func managerCLI(args []string, stdout, stderr io.Writer) int {
 		return fatal(stderr, err.Error())
 	}
 	switch args[0] {
+	case "cluster", "preview", "apply":
+		return f.clusterCLI(args, stdout, stderr)
 	case "ui":
 		if len(args) != 2 {
 			return failUsage(stderr, "ui expects the node list")
@@ -253,6 +290,21 @@ func (f *fleet) console(key string) http.Handler {
 		if r.URL.Path == "/nodes" && r.Method == "GET" {
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(f.poll(r.Context()))
+			return
+		}
+		if r.URL.Path == "/shard" {
+			q := r.URL.Query()
+			i, err := strconv.Atoi(q.Get("node"))
+			if err != nil {
+				http.Error(w, "invalid node", 400)
+				return
+			}
+			status, b := f.shardRequest(r.Context(), i, r.Method, q.Get("target"), q.Get("shard"), q.Get("action"), r.Header.Get("If-Match"))
+			if status == 200 {
+				w.Header().Set("Content-Type", "application/json")
+			}
+			w.WriteHeader(status)
+			_, _ = w.Write(b)
 			return
 		}
 		if r.URL.Path != "/actor" || (r.Method != "GET" && r.Method != "PUT") {
