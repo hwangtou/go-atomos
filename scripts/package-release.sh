@@ -34,6 +34,7 @@ epoch=$(git show -s --format=%ct "$sha")
  go version > "$pkg/TOOLCHAIN"
  for file in atomosctl atomos-vet protoc-gen-go-atomos atomos-supervisor; do
    test -x "$pkg/bin/$file"
+   (cd "$pkg" && go version -m "bin/$file") >> "$pkg/BUILDINFO.txt"
  done
 )
 (

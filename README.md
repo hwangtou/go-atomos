@@ -6,6 +6,9 @@ task scheduling. Actors are organized as **Elements** (actor types) and
 **Atoms** (named actor instances), running inside a **Cosmos** process that
 can stand alone or join an etcd-backed multi-node cluster.
 
+Start with the [RC3 release checklist](docs/RC3.md) for upgrades, PostgreSQL
+restore, credential rotation, three-node load and 24-hour endurance evidence.
+
 See the [RC2 checks](docs/RC2.md) for private Linux guests, etcd quorum loss,
 SQLite restore, endurance tests, published module verification and release archives.
 

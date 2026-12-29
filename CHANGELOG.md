@@ -12,6 +12,21 @@ Existing protobuf field numbers keep their meaning. Plan a coordinated
 upgrade of callers and servers. See [the migration guide](docs/MIXED_CLUSTER_ERROR_CODE_MIGRATION.md)
 and [cluster security requirements](docs/SECURITY.md).
 
+### Release candidate 3
+
+- **Build requirement.** Use Go 1.26.12 or later. Updated Go dependencies
+  include etcd 3.6.18, gRPC 1.86.0 and OpenTelemetry 1.48.0. Review the
+  [upgrade and rollback checklist](docs/RC3.md) before rollout.
+- Completed handlers disarm timeout tracers. Synchronous references share
+  the original deadline. Queued and running timeouts retain distinct errors.
+  Ownership checks allocate fewer temporary strings and identity copies.
+- New checks cover PostgreSQL fencing and restore, concurrent mTLS calls
+  across three nodes, credential rotation, and separate-host deployment.
+  Endurance reports retain the exact build, log, exit status and checksums.
+- The published-module check follows the actual v3 push. Linux packages
+  include build information for each tool. These changes do not alter the
+  Beta wire contract, error assignments or management schemas.
+
 ### Release candidate 2
 
 - Runtime Manager rejects conflicting role credentials and ambiguous write

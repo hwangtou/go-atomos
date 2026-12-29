@@ -2,6 +2,8 @@
 
 Use this procedure for a **managed per-shard strict** deployment with compatible application state. The reference upgrade starts at Beta `bc19f897565e9571c1360973e51270a8d2d9f834`. The legacy exercise uses `908335fa30efb47cc799f47e380e7c305d87e3c5`, the shared ancestor immediately before the v3 redesign. These are immutable source revisions. A differently configured deployment, another starting version or an irreversible application migration needs its own compatibility rehearsal.
 
+See the [RC3 checklist](RC3.md) for additional prerequisites and release evidence.
+
 ## Install and verify
 
 Use Linux, Git with full v3 history, Go 1.26.12 or later, protoc, protoc-gen-go v1.36.10 and protoc-gen-go-grpc v1.4.0. Keep each installation under a new path and retain previous binaries. From an approved clean checkout run the following commands.
