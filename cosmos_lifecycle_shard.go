@@ -27,14 +27,14 @@ func (m *lifecycleManager) shardID(element, atom string) uint32 {
 	return uint32(h.Sum64() % uint64(m.process.lifecycleShardCount))
 }
 
-func (m *lifecycleManager) shardPrefix(shardID uint32) string {
-	return "/cosmos/" + lifecycleEscape(m.process.local.runnable.config.Cosmos) + "/lifecycle/shard/" + strconv.FormatUint(uint64(shardID), 10)
+func (m *lifecycleManager) shardKey(shardID uint32, suffix string) string {
+	return "/cosmos/" + lifecycleEscape(m.process.local.runnable.config.Cosmos) + "/lifecycle/shard/" + strconv.FormatUint(uint64(shardID), 10) + suffix
 }
 func (m *lifecycleManager) shardRecordKey(shardID uint32) string {
-	return m.shardPrefix(shardID) + "/record"
+	return m.shardKey(shardID, "/record")
 }
 func (m *lifecycleManager) shardOwnerKey(shardID uint32) string {
-	return m.shardPrefix(shardID) + "/owner"
+	return m.shardKey(shardID, "/owner")
 }
 
 func (m *lifecycleManager) loadShardRecord(shardID uint32) (*ShardLifecycleRecord, int64, *Error) {

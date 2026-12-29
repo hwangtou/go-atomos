@@ -188,15 +188,15 @@ func (m *lifecycleManager) close() {
 
 func lifecycleEscape(s string) string { return url.PathEscape(s) }
 
-func (m *lifecycleManager) atomPrefix(element, atom string) string {
-	return "/cosmos/" + lifecycleEscape(m.process.local.runnable.config.Cosmos) + "/lifecycle/atom/" + lifecycleEscape(element) + "/" + lifecycleEscape(atom)
+func (m *lifecycleManager) atomKey(element, atom, suffix string) string {
+	return "/cosmos/" + lifecycleEscape(m.process.local.runnable.config.Cosmos) + "/lifecycle/atom/" + lifecycleEscape(element) + "/" + lifecycleEscape(atom) + suffix
 }
 
 func (m *lifecycleManager) recordKey(element, atom string) string {
-	return m.atomPrefix(element, atom) + "/record"
+	return m.atomKey(element, atom, "/record")
 }
 func (m *lifecycleManager) ownerKey(element, atom string) string {
-	return m.atomPrefix(element, atom) + "/owner"
+	return m.atomKey(element, atom, "/owner")
 }
 func (m *lifecycleManager) operationPrefix() string {
 	return "/cosmos/" + lifecycleEscape(m.process.local.runnable.config.Cosmos) + "/lifecycle/operation/"
