@@ -25,7 +25,7 @@ func (a *testRunnableAtom) UpdateRuntime(b json.RawMessage) error {
 	return json.Unmarshal(b, &a.recoveryValue)
 }
 
-func movementNode(t *testing.T, ee *embeddedEtcd, node string, manual bool, fail *atomic.Bool) *CosmosProcess {
+func movementNode(t *testing.T, ee *embeddedEtcd, node string, manual bool, fail *atomic.Bool, setup ...func(*CosmosRunnable)) *CosmosProcess {
 	t.Helper()
 	const cosmos = "handoff"
 	p, err := newCosmosProcess(cosmos, node, &reproLogger{})
@@ -64,6 +64,9 @@ func movementNode(t *testing.T, ee *embeddedEtcd, node string, manual bool, fail
 	r.config.EnableCluster = &CosmosClusterConfig{Enable: true, EtcdEndpoints: []string{ee.endpoint}, OptionalPorts: []int32{int32(reserveLocalPort(t))}, AllowInsecure: true}
 	r.config.Customize = map[string][]byte{configKeyClusterAdvertiseIP: []byte("127.0.0.1"), configKeyDebugServer: []byte("127.0.0.1:0"), configKeyDebugServerToken: []byte("reader")}
 	r.SetRuntimeEditor("editor", "local-integration-editor-token").SetClusterAdministrator("ops", "local-integration-administrator")
+	for _, f := range setup {
+		f(r)
+	}
 	if err := p.Start(r); err != nil {
 		t.Fatal(err)
 	}

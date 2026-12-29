@@ -30,6 +30,10 @@ func rcCert(t *testing.T, ca *securityTestCertificate, node string) *CertConfig 
 }
 
 func rcNode(t *testing.T, c rcConfig) *CosmosProcess {
+	return rcNodeAt(t, c, "127.0.0.1")
+}
+
+func rcNodeAt(t *testing.T, c rcConfig, ip string) *CosmosProcess {
 	t.Helper()
 	p, e := newCosmosProcess(rcCosmos, c.Node, &reproLogger{})
 	if e != nil {
@@ -40,7 +44,7 @@ func rcNode(t *testing.T, c rcConfig) *CosmosProcess {
 		SetShardPlacement(ShardPlacement{Weight: 1, Capacity: 16}).
 		SetClusterAdministrator("release", c.Admin)
 	r.config.EnableCluster = &CosmosClusterConfig{Enable: true, EtcdEndpoints: []string{c.Endpoint}, OptionalPorts: []int32{int32(reserveLocalPort(t))}, EnableCert: c.TLS}
-	r.config.Customize = map[string][]byte{configKeyClusterAdvertiseIP: []byte("127.0.0.1"), configKeyDebugServer: []byte("127.0.0.1:0"), configKeyDebugServerToken: []byte(c.Reader)}
+	r.config.Customize = map[string][]byte{configKeyClusterAdvertiseIP: []byte(ip), configKeyDebugServer: []byte("127.0.0.1:0"), configKeyDebugServerToken: []byte(c.Reader)}
 	r.SetActorRecovery(ForTestAtomosName, ActorRecovery{
 		ModeFor:  func(string) RecoveryMode { return Checkpointed },
 		Validate: func(_ string, b []byte) error { _, err := strconv.ParseUint(string(b), 10, 63); return err },

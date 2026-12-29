@@ -253,7 +253,7 @@ func TestReleaseRolling(t *testing.T) {
 
 // Read the complete etcd snapshot stream, check its appended checksum and
 // persist it to a private scratch directory for the duration of the rehearsal.
-func rcBackup(t *testing.T, endpoint string) {
+func rcBackup(t *testing.T, endpoint string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -275,10 +275,12 @@ func rcBackup(t *testing.T, endpoint string) {
 	if sha256.Sum256(data[:n]) != [sha256.Size]byte(data[n:]) {
 		t.Fatal("damaged snapshot")
 	}
-	if err := os.WriteFile(filepath.Join(t.TempDir(), "backup.db"), data, 0600); err != nil {
+	path := filepath.Join(t.TempDir(), "backup.db")
+	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("verified %d-byte etcd snapshot", len(data))
+	return path
 }
 
 type legacyLedger struct {
