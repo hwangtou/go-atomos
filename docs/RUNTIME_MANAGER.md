@@ -132,6 +132,20 @@ the age of the last verified ownership sample. A quiet cluster can confirm the
 same revision repeatedly. Standalone and legacy nodes have no ownership
 watch. See [cluster recovery](CLUSTER_ALPHA1.md) for the admission bounds.
 
+## Manage shards
+
+For a managed strict-shard cluster, configure trusted endpoints in a local
+JSON registry. Run `atomosctl cluster @nodes.json` to see the actor directory,
+peer topology, observed wait paths, shard generations and recovery phases.
+The console adds **Shards**, **Directory** and **Audit** tabs. Discovered peers
+are informational. The client contacts only origins in the supplied list.
+
+A viewer can preview affected actors and blockers. Approval requires a
+separate administrator credential and the exact preview revision. The
+state editor credential grants no move permissions. See the
+[managed shard guide](CLUSTER_ALPHA3.md) for the registry format, full
+commands, limits and recovery procedures.
+
 ## HTTP and monitoring reference
 
 | Endpoint | Result |

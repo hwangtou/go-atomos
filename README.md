@@ -25,6 +25,11 @@ can stand alone or join an etcd-backed multi-node cluster.
   [docs/SECURITY.md](docs/SECURITY.md). Clustered nodes must call
   `SetLifecycleMode` explicitly. Read the [v3 cutover and recovery guide](docs/CLUSTER_ALPHA1.md)
   before upgrading a cluster.
+- **Managed shards** — opt into weighted placement, durable recovery policies,
+  validated checkpoints and operator-approved moves. The CLI and web console
+  share the shard directory, preview and audit trail. See the
+  [Alpha 3 cluster guide](docs/CLUSTER_ALPHA3.md) for deployment requirements
+  and transaction limits.
 - **Lifecycle safety** — `IDTracker` reference counting with `Release` /
   `WithID` / `WithRebind`, enforced by the bundled `atomos-vet` analyzers.
 - **Task scheduling** — deferred, timed and crontab tasks plus named serial

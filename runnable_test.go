@@ -96,7 +96,8 @@ func (t *testRunnableElement) ElementSayHello(from ID, in *ForTestHelloI) (out *
 }
 
 type testRunnableAtom struct {
-	self AtomSelfID
+	recoveryValue string
+	self          AtomSelfID
 
 	greetingNotify chan struct{}
 	greetingWait   time.Duration
@@ -131,6 +132,7 @@ type testRunnableAtom struct {
 }
 
 func (t *testRunnableAtom) Spawn(self AtomSelfID, arg *ForTestSpawnArg, data *ForTestData, _ ...ArgsForBaseAtomos) error {
+	t.recoveryValue = arg.GetName()
 	t.self = self
 	if t.spawnHook != nil {
 		if e := t.spawnHook(self); e != nil {
