@@ -23,6 +23,23 @@ The runner compiles once, records the Git revision, compiler and binary SHA-256 
 
 The **Endurance** workflow uses a dedicated, isolated Linux x64 self-hosted runner with the label `atomos-endurance`. It needs Git, Python 3.9+, Go build tools and space for test caches. It cannot fit in a six-hour hosted job. Dispatch it on the trusted v3 branch, or set the repository variable `ATOMOS_ENDURANCE=enabled` for runtime pushes once the runner is provisioned. Use an ephemeral worker without production credentials. Completed jobs attempt to upload the evidence even on failure and request 60 days of retention. Preserve external copies for release signoff. A machine failure can prevent upload.
 
+### Independent launch and recovery
+
+On a Linux machine that stays online for the whole run, the recorder can supervise a test independently of the launching terminal. Give each build a new clean worktree, its matching Go toolchain on PATH and a unique evidence directory. The recorder and the tested checkout can have different revisions. Preserve the recorder alongside the evidence. Use the foreground Make target in CI so the worker waits for the result.
+
+~~~sh
+source_tree=/path/to/clean/checkout
+evidence_dir="$HOME/atomos-evidence/$(git -C "$source_tree" rev-parse HEAD)-$(date -u +%Y%m%dT%H%M%SZ)"
+python3 -B scripts/endurance.py --detach --source "$source_tree" "$evidence_dir"
+python3 -B scripts/endurance.py --status "$evidence_dir"
+# After the test exits
+python3 -B scripts/endurance.py --verify "$evidence_dir/endurance.log"
+~~~
+
+Check the directory and the adjacent .launcher.log. A successful launch only confirms the recorder started. Inspect build.log, run.json and the first sample before leaving the machine. The recorder uses a separate session, closes its input and writes its own files. It records process IDs, hashes, progress, exit status and a heartbeat every ten seconds. Check status on the originating host. A defunct process, missing recorder or stale sample is an interruption. Verification also checks the final manifest and log hash for recorded attempts.
+
+An independent session cannot protect against host suspension, an environment reset or forced termination. Use a dedicated always-on worker if the workspace may suspend. An abrupt stop may leave a partial directory without an exit file. Preserve it and start a new full attempt in another directory. Never splice the samples or resume a partial run.
+
 ## Database and recovery
 
 ~~~sh
