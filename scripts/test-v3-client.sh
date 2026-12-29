@@ -6,15 +6,36 @@ root=$PWD
 client=$(mktemp -d)
 trap 'rm -rf "$client"' EXIT
 export GOWORK=off
-go build -o "$client/protoc-gen-go-atomos" ./protoc-gen-go-atomos
+module=github.com/hwangtou/go-atomos/v3
 export PATH="$client:$PATH"
-cd "$client"
-# TMPDIR can live inside another checkout. The scratch consumer has no
-# history of its own and must not inherit the enclosing workspace revision.
+# TMPDIR may be inside another repository. The client has no VCS metadata.
 export GOFLAGS="${GOFLAGS:-} -buildvcs=false"
-go mod init example.org/client
-go mod edit -require=github.com/hwangtou/go-atomos/v3@v3.0.0-beta.0 \
-  -replace=github.com/hwangtou/go-atomos/v3="$root"
+case "$#" in
+  0)
+    go build -o "$client/protoc-gen-go-atomos" ./protoc-gen-go-atomos
+    cd "$client"
+    go mod init example.org/client
+    go mod edit -require="$module@v3.0.0-beta.0" -replace="$module=$root"
+    ;;
+  1)
+    # Resolve the immutable published revision and use its own proto,
+    # generator and consumer source. Never read from the source checkout.
+    mkdir "$client/consumer"
+    cd "$client/consumer"
+    export GOMODCACHE="$client/modules" GOBIN="$client"
+    export GOFLAGS="-buildvcs=false -modcacherw"
+    go mod init example.org/client
+    version=$(go list -m -f '{{.Version}}' "$module@$1")
+    go mod edit -require="$module@$version"
+    go mod download "$module"
+    root=$(go list -m -f '{{if not .Replace}}{{.Dir}}{{end}}' "$module")
+    test -n "$root" && test -f "$root/atomos.proto" || exit 1
+    go install -mod=mod "$module/protoc-gen-go-atomos"
+    go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.10
+    echo "Published module $module@$version"
+    ;;
+  *) echo 'Usage: test-v3-client.sh [published-revision]' >&2; exit 2 ;;
+esac
 mkdir api
 example=$root/examples/hello_world
 for src in api/hello.proto main.go greeter.go manager.go hello_test.go; do
@@ -26,3 +47,7 @@ done
 go list -deps -test -mod=mod ./... >/dev/null
 go build -mod=readonly ./...
 go test -count=1 -mod=readonly ./...
+if [ "$#" -eq 1 ]; then
+  test "$(go list -m -f '{{if not .Replace}}{{.Version}}{{end}}' "$module")" = "$version"
+  go mod verify
+fi
