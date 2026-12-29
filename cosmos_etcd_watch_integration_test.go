@@ -121,15 +121,15 @@ func reserveLocalPort(t *testing.T) int {
 
 // startEmbeddedEtcdAt starts an embedded etcd bound to a FIXED client port and
 // data dir, so it can be killed and restarted on the same address — what an
-// etcd restart looks like to clients in production. The peer port is derived
-// from the client port; both must stay identical across restarts for the
-// member ID (and therefore the data dir) to match.
+// etcd restart looks like to clients in production. The single member keeps
+// its advertised peer URL and data directory. Only the unused listen socket
+// changes. Reserving the client port never reserved the adjacent peer port.
 func startEmbeddedEtcdAt(t *testing.T, dir string, clientPort int) *embed.Etcd {
 	t.Helper()
 	cfg := embed.NewConfig()
 	cfg.Dir = dir
 	cfg.ListenClientUrls = []url.URL{{Scheme: "http", Host: fmt.Sprintf("127.0.0.1:%d", clientPort)}}
-	cfg.ListenPeerUrls = []url.URL{{Scheme: "http", Host: fmt.Sprintf("127.0.0.1:%d", clientPort+1)}}
+	cfg.ListenPeerUrls = []url.URL{{Scheme: "http", Host: "127.0.0.1:0"}}
 	cfg.AdvertiseClientUrls = cfg.ListenClientUrls
 	cfg.LogLevel = "error"
 	e, err := embed.StartEtcd(cfg)

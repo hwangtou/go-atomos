@@ -69,7 +69,7 @@ beta-update:
 	ATOMOS_UPDATE_CONTRACT=1 go test -tags beta . -count=1 -run '^TestBeta(API|Wire|Management|ContractDeterministic|Vectors)$$'
 
 test-failures:
-	go test -tags integration -race . -count=1 -timeout 300s -run '^Test(BetaSchedules|BetaTCPPartition|DST_.*Replay|TakeoverReplays|Managed|_etcdWatch_ServerRestart|_etcdKeepalive|EtcdInfoPublishRetries)'
+	go test -tags integration -race . -count=1 -timeout 300s -run '^Test(BetaSchedules|BetaTCPPartition|DST_.*Replay|TakeoverReplays|Managed|LifecycleIntegrationOwnerWatchReconnects|_etcdWatch_ServerRestart|_etcdKeepalive|EtcdInfoPublishRetries)'
 
 test-workers:
 	sh scripts/test-workers.sh
