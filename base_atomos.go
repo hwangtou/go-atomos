@@ -1,6 +1,7 @@
 package atomos
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"sync"
@@ -150,8 +151,14 @@ type BaseAtomos struct {
 }
 
 type asyncCallbackWrap struct {
-	fn  func(out proto.Message, err error)
-	now time.Time
+	ctx           context.Context
+	stopTransport func()
+	timer         Timer
+	cancel        func() bool
+	budget        *admission
+	queued        bool
+	fn            func(out proto.Message, err error)
+	now           time.Time
 }
 
 func newBaseAtomos(impl ID, id *IDInfo, lv LogLevel, holder baseAtomosHolder, inst Atomos, process *CosmosProcess) *BaseAtomos {
@@ -180,7 +187,7 @@ func newBaseAtomos(impl ID, id *IDInfo, lv LogLevel, holder baseAtomosHolder, in
 }
 
 func (a *BaseAtomos) GetIDInfo() *IDInfo {
-	return a.id
+	return snapshotID(a.id)
 }
 
 func (a *BaseAtomos) String() string {
@@ -226,13 +233,19 @@ func (a *BaseAtomos) PushSyncMessage(from ID, name string, in proto.Message, ext
 		return nil, helper.getError()
 	}
 
-	wait, fail := a.process.beginDependency(a.id, a.instanceID, "sync", name)
+	cancel, invalid := helper.prepareCall(a.process, from, true)
+	if invalid != nil {
+		return nil, invalid
+	}
+	defer cancel()
+	wait, fail := helper.dependency(a.process, a.id, a.instanceID, "sync", name)
 	if fail != nil {
 		return nil, fail
 	}
 	defer wait.end()
 	am := allocBaseAtomosMail()
 	initBaseAtomosMailSync(am, from, name, in)
+	am.ctx, am.request = helper.ctx, helper.request
 	am.localWait = wait
 	am.waitChain, am.waitID = wait.chain, wait.token
 	if helper.waitChain != nil {
@@ -250,6 +263,9 @@ func (a *BaseAtomos) PushSyncMessage(from ID, name string, in proto.Message, ext
 	}
 	if !ok {
 		releaseMail(am.mail)
+		if am.overloaded {
+			return nil, ErrHandlerBusy
+		}
 		return reply, NewErrorf(ErrCodeAtomosIsNotRunning,
 			"Atomos is not running. from=(%s),name=(%s),in=(%v)", from, name, in).AddStack(nil)
 	}
@@ -282,6 +298,10 @@ func (a *BaseAtomos) PushAsyncMessage(from ID, name string, in proto.Message, ca
 		return helper.getError()
 	}
 
+	_, invalid := helper.prepareCall(a.process, from, false)
+	if invalid != nil {
+		return invalid
+	}
 	var startupID, asyncID uint64
 	var fromInternal idInternal
 	if callback != nil {
@@ -290,7 +310,10 @@ func (a *BaseAtomos) PushAsyncMessage(from ID, name string, in proto.Message, ca
 		if intErr != nil {
 			return intErr.AddStack(nil)
 		}
-		startupID, asyncID = fromInternal.asyncSet(callback)
+		startupID, asyncID = registerPending(fromInternal, callback, helper.ctx)
+		if startupID == 0 && asyncID == 0 {
+			return ErrHandlerBusy
+		}
 		// asyncID==0 表示发送方实例已完成停机清账:回调已被同步以
 		// ErrAsyncCallbackCancelledByHalt 终结。此时不得再投递消息——
 		// 否则调用方以为已取消,消息却在对端真实执行。返回 nil:回调已被终结,
@@ -307,7 +330,14 @@ func (a *BaseAtomos) PushAsyncMessage(from ID, name string, in proto.Message, ca
 
 	am := allocBaseAtomosMail()
 	initBaseAtomosMailAsync(am, from, name, startupID, asyncID, in)
+	am.ctx, am.request = helper.ctx, helper.request
 	am.messageID = helper.retryableID
+	if helper.inbound != nil {
+		if err := a.process.acceptAsync(am); err != nil {
+			releaseMail(am.mail)
+			return err
+		}
+	}
 
 	var ok bool
 	if helper.appendToHead {
@@ -316,7 +346,11 @@ func (a *BaseAtomos) PushAsyncMessage(from ID, name string, in proto.Message, ca
 		ok = a.mailbox.pushTail(am.mail)
 	}
 	if !ok {
+		am.finishRequest()
 		releaseMail(am.mail)
+		if am.overloaded {
+			return rejectAsyncSend(fromInternal, asyncID, ErrHandlerBusy)
+		}
 		failure := NewErrorf(ErrCodeAtomosIsNotRunning,
 			"Atomos is not running. from=(%s),name=(%s),in=(%v)", from, name, in).AddStack(nil)
 		return rejectAsyncSend(fromInternal, asyncID, failure)
@@ -329,15 +363,12 @@ func (a *BaseAtomos) PushAsyncMessageCallback(callerID ID, name string, startupI
 		a.Log().Debug("PushAsyncMessageCallback called with empty asyncID. name=(%s)", name)
 		return
 	}
-	// A continuation can expire while its target is still running. Discard
-	// late replies before queueing, even during shutdown of the caller.
-	if asyncID&continuationBit != 0 {
-		a.asyncCallMutex.Lock()
-		_, pending := a.asyncCallbackMap[asyncID]
-		a.asyncCallMutex.Unlock()
-		if !pending {
-			return
-		}
+	claimed, canceled := a.claimCompletion(asyncID)
+	if !claimed {
+		return
+	}
+	if canceled != nil {
+		reply, err = nil, canceled
 	}
 	am := allocBaseAtomosMail()
 	initAsyncMessageCallbackMail(am, callerID, name, startupID, asyncID, reply, asError(err))
@@ -399,6 +430,9 @@ func (a *BaseAtomos) PushKillMail(from ID, ext ...ArgsForBaseAtomos) (err error)
 	}
 	if !ok {
 		releaseMail(m)
+		if am.overloaded {
+			return ErrHandlerBusy
+		}
 		return NewErrorf(ErrCodeAtomosIsNotRunning, "Atomos is not running. from=(%s),wait=(%v)", from, helper.waitKilled).AddStack(nil)
 	}
 	if helper.waitKilled {
@@ -439,6 +473,9 @@ func (a *BaseAtomos) PushWormholeMailAndWaitReply(from ID, wormhole BaseAtomosWo
 	}
 	if !ok {
 		releaseMail(am.mail)
+		if am.overloaded {
+			return ErrHandlerBusy
+		}
 		return NewErrorf(ErrCodeAtomosIsNotRunning, "Atomos is not running. from=(%s),wormhole=(%v)", from, wormhole).AddStack(nil)
 	}
 	_, ierr := am.waitReply(a, helper)
@@ -457,7 +494,8 @@ func (a *BaseAtomos) PushTaskCallbackMail(name string, callback func(), recoverF
 
 	// THINKING: PushHead or PushTail? It is better to PushTail to keep the order.
 	if ok := a.mailbox.pushTail(am.mail); !ok {
-		a.log.logging.pushFrameworkErrorLog("PushTaskCallbackMail: Atomos is not running. name=(%s)", name)
+		releaseMail(am.mail)
+		a.log.logging.pushFrameworkErrorLog("PushTaskCallbackMail: admission failed. name=(%s),overloaded=(%t)", name, am.overloaded)
 	}
 
 	//deallocAtomosMail(am)
@@ -591,31 +629,7 @@ func (a *BaseAtomos) asyncSet(callback func(out proto.Message, err error)) (star
 }
 
 func (a *BaseAtomos) registerCallback(callback func(out proto.Message, err error), flag uint64) (uint64, uint64) {
-	// state 在 mailbox 锁内快照,避免与 setStopping/setHalted 的加锁写构成数据竞争
-	state := a.GetState()
-	a.asyncCallMutex.Lock()
-	// 停机清账已完成:不入表(否则成为清账后插入的泄漏条目),同步以专用错误码终结回调
-	if a.asyncCleared {
-		a.asyncCallMutex.Unlock()
-		a.Log().Warn("BaseAtomos: asyncSet on halted atom, terminate with cancelled error. instance=(%d),name=(%s)", a.instanceID, a.id.Info())
-		a.asyncTerminateSync(callback)
-		return a.process.startupID, 0
-	}
-	a.asyncCallbackID += 1
-	asyncID := a.asyncCallbackID | flag
-	a.asyncCallbackMap[asyncID] = asyncCallbackWrap{
-		fn:  callback,
-		now: time.Now(),
-	}
-	a.asyncCallMutex.Unlock()
-	// 记录注册实例的 id 与状态：若实例已 Halt（发送方持有已死实例的 ID），
-	// 回调必然丢失，直接打 Warn 便于发现。
-	if state == BaseAtomosHalt {
-		a.Log().Warn("BaseAtomos: asyncSet on halted atom, callback will be lost. asyncID=(%d),instance=(%d),name=(%s)", asyncID, a.instanceID, a.id.Info())
-	} else {
-		a.Log().Debug("BaseAtomos: asyncSet registered. asyncID=(%d),instance=(%d),state=(%d),name=(%s)", asyncID, a.instanceID, state, a.id.Info())
-	}
-	return a.process.startupID, asyncID
+	return a.registerPending(callback, flag, nil)
 }
 
 // asyncTerminateSync 清账后到达的注册:在调用方 goroutine 上同步终结回调(带 recover),
@@ -631,11 +645,16 @@ func (a *BaseAtomos) asyncTerminateSync(fn func(out proto.Message, err error)) {
 }
 
 func (a *BaseAtomos) asyncPop(asyncID uint64) func(out proto.Message, err error) {
+	return a.takeCallback(asyncID, false)
+}
+
+func (a *BaseAtomos) takeCallback(asyncID uint64, reject bool) func(proto.Message, error) {
 	a.asyncCallMutex.Lock()
 	defer a.asyncCallMutex.Unlock()
 	callback, ok := a.asyncCallbackMap[asyncID]
-	if ok {
+	if ok && (!reject || !callback.queued) {
 		delete(a.asyncCallbackMap, asyncID)
+		callback.release()
 		return callback.fn
 	}
 	return nil
@@ -663,6 +682,7 @@ func (a *BaseAtomos) asyncCancelAll() {
 			pending = append(pending, wrap.fn)
 		}
 		delete(a.asyncCallbackMap, id)
+		wrap.release()
 	}
 	a.asyncCallMutex.Unlock()
 	if len(pending) == 0 {
@@ -857,6 +877,7 @@ func (a *BaseAtomos) mailboxOnAbort(startErr *Error, remainMail *mail) {
 				am.sendReply(nil, mailErr)
 			}
 		case *baseAtomosMail:
+			value.finishRequest()
 			switch value.mailType {
 			case BaseAtomosMailKill, BaseAtomosMailSync, BaseAtomosMailWormhole:
 				value.sendReply(nil, mailErr)
@@ -884,6 +905,8 @@ func (a *BaseAtomos) mailboxOnAbort(startErr *Error, remainMail *mail) {
 
 func (a *BaseAtomos) rejectOwnedMail(am *baseAtomosMail, err *Error) {
 	switch am.mailType {
+	case BaseAtomosMailOnAsyncCallback:
+		a.onAsyncMessagingCallback(am.asyncID, nil, err)
 	case BaseAtomosMailSync, BaseAtomosMailWormhole:
 		am.sendReply(nil, err)
 	case BaseAtomosMailAsync:
@@ -906,6 +929,7 @@ func (a *BaseAtomos) rejectOwnedMail(am *baseAtomosMail, err *Error) {
 // Handle mailbox messages.
 func (a *BaseAtomos) mailboxOnReceive(mail *mail) {
 	am := unwrapBaseAtomosMail(mail)
+	defer am.finishRequest()
 	if am.manager == nil {
 		a.turn.Add(1)
 	}
@@ -915,6 +939,17 @@ func (a *BaseAtomos) mailboxOnReceive(mail *mail) {
 	if fenceErr := a.process.lifecycle.authorize(a.id); fenceErr != nil {
 		a.rejectOwnedMail(am, fenceErr)
 		return
+	}
+	if am.ctx != nil {
+		if failure := contextFailure(am.ctx, false); failure != nil {
+			a.rejectOwnedMail(am, failure)
+			return
+		}
+		if deadline, ok := am.ctx.Deadline(); ok && !time.Now().Before(deadline) {
+			a.rejectOwnedMail(am, NewError(ErrCodeAtomosPushTimeoutReject, "expired while queued"))
+			return
+		}
+		defer a.enterTurn(am)()
 	}
 	if !a.IsInState(BaseAtomosWaiting) {
 		a.log.logging.pushFrameworkErrorLog("Atomos: onReceive meets non-waiting status. atomos=(%v),state=(%d),mail=(%v)",
@@ -1107,6 +1142,7 @@ func (a *BaseAtomos) mailboxOnStop(killMail, remainMail *mail, num uint32) (err 
 			case *baseAtomosMail:
 				{
 					remainAtomMail := value
+					remainAtomMail.finishRequest()
 					// 注意:不能用 %v/%+v 打印 remainMail/remainAtomMail——fmt 反射会读到
 					// baseAtomosMail.mutex,而发送方 goroutine 正在 waitReply 里操作同一把锁,
 					// 构成数据竞争。这里只记录标量字段。
@@ -1178,7 +1214,12 @@ func (a *BaseAtomos) mailboxOnStop(killMail, remainMail *mail, num uint32) (err 
 // baseAtomosHelper
 
 type baseAtomosHelper struct {
-	ext []ArgsForBaseAtomos
+	parent  *actorTurn
+	request Execution
+	inbound *Execution
+	pinned  bool
+	ctx     context.Context
+	ext     []ArgsForBaseAtomos
 
 	invalidArgs  []baseAtomosExtInvalidArg
 	conflictArgs []baseAtomosExtInvalidArg
@@ -1210,6 +1251,14 @@ func createBaseAtomosHelper(mailType BaseAtomosMailType, ext []ArgsForBaseAtomos
 	for i, v := range ext {
 		if v == nil {
 			helper.addInvalidArg(i, v, "Argument is nil")
+			continue
+		}
+		if option, ok := v.(callOption); ok {
+			if option.ctx == nil || helper.ctx != nil {
+				helper.addInvalidArg(i, v, "missing or duplicate call context")
+				continue
+			}
+			helper.ctx, helper.inbound, helper.pinned = option.ctx, option.inbound, option.pinned
 			continue
 		}
 		switch v.getArgType() {
@@ -1395,4 +1444,11 @@ func (h *baseAtomosHelper) getError() *Error {
 		return NewErrorf(ErrCodeAtomosInvalidArguments, "BaseAtomos: Arguments Error. %s", errReason)
 	}
 	return nil
+}
+
+func snapshotID(id *IDInfo) *IDInfo {
+	if id == nil {
+		return nil
+	}
+	return proto.Clone(id).(*IDInfo)
 }

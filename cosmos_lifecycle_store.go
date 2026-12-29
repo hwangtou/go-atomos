@@ -202,7 +202,10 @@ func (m *lifecycleManager) operationKey(operationID string) string {
 }
 
 func lifecycleGet(cli EtcdClient, key string, out proto.Message) (int64, bool, *Error) {
-	ctx, cancel := etcdContext()
+	return lifecycleGetContext(context.Background(), cli, key, out)
+}
+func lifecycleGetContext(parent context.Context, cli EtcdClient, key string, out proto.Message) (int64, bool, *Error) {
+	ctx, cancel := context.WithTimeout(parent, etcdOpTimeout)
 	defer cancel()
 	rsp, err := cli.Get(ctx, key)
 	if err != nil {
@@ -240,9 +243,12 @@ func (m *lifecycleManager) loadRecord(element, atom string) (*AtomLifecycleRecor
 }
 
 func (m *lifecycleManager) loadOwner(element, atom string) (*AtomOwnershipRecord, int64, *Error) {
+	return m.loadOwnerContext(context.Background(), element, atom)
+}
+func (m *lifecycleManager) loadOwnerContext(ctx context.Context, element, atom string) (*AtomOwnershipRecord, int64, *Error) {
 	m.controlReads.Add(1)
 	owner := &AtomOwnershipRecord{}
-	mod, ok, err := lifecycleGet(m.process.cluster.etcdClient, m.ownerKey(element, atom), owner)
+	mod, ok, err := lifecycleGetContext(ctx, m.process.cluster.etcdClient, m.ownerKey(element, atom), owner)
 	if err != nil || !ok {
 		return nil, mod, err
 	}
@@ -250,8 +256,11 @@ func (m *lifecycleManager) loadOwner(element, atom string) (*AtomOwnershipRecord
 }
 
 func (m *lifecycleManager) loadOperation(operationID string) (*AtomOperationRecord, int64, *Error) {
+	return m.loadOperationContext(context.Background(), operationID)
+}
+func (m *lifecycleManager) loadOperationContext(ctx context.Context, operationID string) (*AtomOperationRecord, int64, *Error) {
 	op := &AtomOperationRecord{}
-	mod, ok, err := lifecycleGet(m.process.cluster.etcdClient, m.operationKey(operationID), op)
+	mod, ok, err := lifecycleGetContext(ctx, m.process.cluster.etcdClient, m.operationKey(operationID), op)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -262,7 +271,10 @@ func (m *lifecycleManager) loadOperation(operationID string) (*AtomOperationReco
 }
 
 func (m *lifecycleManager) lookup(element, atom string) (*CosmosRemoteLookupAtomRsp, *Error) {
-	owner, _, err := m.resolvedOwner(element, atom)
+	return m.lookupContext(context.Background(), element, atom)
+}
+func (m *lifecycleManager) lookupContext(ctx context.Context, element, atom string) (*CosmosRemoteLookupAtomRsp, *Error) {
+	owner, _, err := m.resolvedOwnerContext(ctx, element, atom)
 	if err != nil {
 		if owner != nil && err.Code == ErrCodeTakeoverRequired {
 			return &CosmosRemoteLookupAtomRsp{State: AtomLifecycleState_AtomLifecycleStateUnknown, Id: proto.Clone(owner.Ownership.Id).(*IDInfo), Error: err}, err
@@ -277,7 +289,7 @@ func (m *lifecycleManager) lookup(element, atom string) (*CosmosRemoteLookupAtom
 	rsp.Id = proto.Clone(owner.Ownership.Id).(*IDInfo)
 	rsp.Ownership = proto.Clone(owner.Ownership).(*AtomOwnershipInfo)
 	if owner.OperationId != "" {
-		if op, _, opErr := m.loadOperation(owner.OperationId); opErr == nil {
+		if op, _, opErr := m.loadOperationContext(ctx, owner.OperationId); opErr == nil {
 			rsp.Operation = op.Operation
 		}
 	}

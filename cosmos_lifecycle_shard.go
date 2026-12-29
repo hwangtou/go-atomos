@@ -1,6 +1,8 @@
 package atomos
 
 import (
+	"context"
+
 	"hash/fnv"
 	"strconv"
 
@@ -157,10 +159,13 @@ func (m *lifecycleManager) shardWriteGuard(id *IDInfo) (*ShardOwnershipRecord, i
 // resolvedOwner reads both keys in one linearizable transaction. The old ID is
 // retained only as a precondition for explicit recovery. It is never routable.
 func (m *lifecycleManager) resolvedOwner(element, atom string) (*AtomOwnershipRecord, int64, *Error) {
+	return m.resolvedOwnerContext(context.Background(), element, atom)
+}
+func (m *lifecycleManager) resolvedOwnerContext(parent context.Context, element, atom string) (*AtomOwnershipRecord, int64, *Error) {
 	if !m.perShard() {
-		return m.loadOwner(element, atom)
+		return m.loadOwnerContext(parent, element, atom)
 	}
-	ctx, cancel := etcdContext()
+	ctx, cancel := context.WithTimeout(parent, etcdOpTimeout)
 	defer cancel()
 	shardID := m.shardID(element, atom)
 	m.controlReads.Add(1)

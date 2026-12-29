@@ -75,6 +75,7 @@ func newAtomLocal(name string, e *ElementLocal, current *ElementImplementation, 
 	// a stale handle after a halt+respawn (M5-0 instance_id check). Only the Atom
 	// type carries a real instance_id; Element/Cosmos leave it 0.
 	id.InstanceId = a.atomos.instanceID
+	id.StartupId = e.cosmosLocal.process.startupID
 
 	return a, nil
 }

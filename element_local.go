@@ -2,6 +2,7 @@ package atomos
 
 import (
 	"container/list"
+	"context"
 	"fmt"
 	"regexp"
 	"runtime"
@@ -306,7 +307,7 @@ func (e *ElementLocal) GetAtomID(name string, tracker *IDTrackerInfo, args ...Ar
 		if spawnOp.owner.Load() == getGoID() {
 			return nil, nil, NewErrorf(ErrCodeAtomosIsNotRunning, "Atom: Get cannot wait for its own spawn. name=(%s)", name).AddStack(e)
 		}
-		atom, err := e.waitAtomSpawnReady(name, spawnOp, atomSpawnReadyTimeout)
+		atom, err := e.waitSpawnContext(resolutionContext(args), name, spawnOp, atomSpawnReadyTimeout)
 		result, t, err := e.atomSpawnResult(atom, tracker, fromLocalOrRemote, err)
 		if err != nil && result == nil {
 			return nil, nil, err
@@ -317,6 +318,9 @@ func (e *ElementLocal) GetAtomID(name string, tracker *IDTrackerInfo, args ...Ar
 	persistence, ok := e.elemImpl.Developer.(AutoData)
 	if !ok || persistence == nil {
 		return nil, nil, NewErrorf(ErrCodeAtomNotExists, "Atom: Atom not exists. name=(%s)", name).AddStack(e)
+	}
+	if expired := contextFailure(resolutionContext(args), false); expired != nil {
+		return nil, nil, expired
 	}
 	atom, t, serr := e.elementAtomSpawn(e, name, nil, e.elemImpl, persistence, tracker, false, fromLocalOrRemote)
 	if serr != nil && atom == nil {
@@ -745,9 +749,14 @@ func (e *ElementLocal) elementAtomSpawnAdmitted(callerID ID, name string, arg pr
 }
 
 func (e *ElementLocal) waitAtomSpawnReady(name string, op *atomSpawnOperation, timeout time.Duration) (*AtomLocal, *Error) {
+	return e.waitSpawnContext(context.Background(), name, op, timeout)
+}
+func (e *ElementLocal) waitSpawnContext(ctx context.Context, name string, op *atomSpawnOperation, timeout time.Duration) (*AtomLocal, *Error) {
 	timer := e.cosmosLocal.process.getClock().NewTimer(timeout)
 	defer timer.Stop()
 	select {
+	case <-ctx.Done():
+		return nil, contextFailure(ctx, false)
 	case <-op.done:
 		return op.atom, op.err
 	case <-timer.C():

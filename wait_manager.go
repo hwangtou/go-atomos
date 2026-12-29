@@ -64,6 +64,10 @@ func (p *CosmosProcess) beginDependency(to *IDInfo, target uint64, kind, method 
 	if a == nil {
 		return waitRegistration{}, nil
 	}
+	return p.beginTurnDependency(a, p.currentSyncChain(a.mailbox.goID), to, target, kind, method)
+}
+
+func (p *CosmosProcess) beginTurnDependency(a *BaseAtomos, chain []string, to *IDInfo, target uint64, kind, method string) (waitRegistration, *Error) {
 	from := a.id
 	if p.local != nil && p.local.runnable != nil {
 		ranks := p.local.runnable.syncRanks
@@ -73,7 +77,6 @@ func (p *CosmosProcess) beginDependency(to *IDInfo, target uint64, kind, method 
 			return waitRegistration{}, NewErrorf(ErrCodeFrameworkIncorrectUsage, "blocking %s violates sync rank: %s (%d) -> %s (%d)", kind, from.Info(), i, to.Info(), j)
 		}
 	}
-	chain := p.currentSyncChain(a.mailbox.goID)
 	if len(chain) >= 128 {
 		return waitRegistration{}, NewError(ErrCodeAtomosInvalidArguments, "sync wait chain exceeds 128 hops")
 	}

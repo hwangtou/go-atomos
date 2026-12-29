@@ -8,8 +8,7 @@ const (
 )
 
 const (
-	udsConnReadBufSize  = 1024
-	shouldArgumentClone = false
+	udsConnReadBufSize = 1024
 
 	ElementBroadcastName = "Broadcast"
 

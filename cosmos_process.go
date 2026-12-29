@@ -24,10 +24,12 @@ import (
 // that was previously package-level global state, enabling isolated instances
 // for testing and multi-tenant scenarios.
 type CosmosProcess struct {
-	watchdog time.Duration
-	history  waitHistory
-	mutex    sync.RWMutex
-	state    CosmosProcessState
+	asyncTurns sync.Map
+	admission  admission
+	watchdog   time.Duration
+	history    waitHistory
+	mutex      sync.RWMutex
+	state      CosmosProcessState
 
 	startupID uint64
 	clock     Clock
@@ -195,6 +197,7 @@ func (p *CosmosProcess) init(cosmosName, cosmosNode string, logging appLogging, 
 	p.idTrackerDebug = false
 	p.syncDeadlockDebug = false
 	p.syncCallDefaultTimeout = 10 * time.Second
+	p.admission.limits = ResourceLimits{}.defaults()
 	p.lifecycleMode = LifecycleModeLegacyUnsafe
 	p.lifecycleShardCount = defaultLifecycleShardCount
 	p.waitGraph = map[uint64]waitEdge{}
@@ -463,6 +466,9 @@ func (p *CosmosProcess) Start(runnable *CosmosRunnable) error {
 			p.clock = runnable.clock
 			p.retry = newAsyncRetryManager(p.clock, isAsyncRetryableError, nil)
 		}
+		p.admission.limits = runnable.limits.defaults()
+		p.retry.maxQueue = p.admission.limits.ActorRetries
+		p.retry.maxTotal = p.admission.limits.ProcessRetries
 		if runnable.messageTimeoutTracer != nil {
 			p.messageTimeoutTracer = *runnable.messageTimeoutTracer
 			p.messageTimeoutDefault = runnable.messageTimeoutDefault
@@ -1233,6 +1239,7 @@ func (p *CosmosProcess) prepareClusterLocalNode(endpoints []string, nodeName str
 		}
 		RegisterAtomosRemoteServiceServer(svr, p.cluster.grpcImpl)
 		RegisterWaitProbeServer(svr, waitProbeServer{p: p})
+		RegisterCallControlServer(svr, callControlServer{p: p})
 		go func() {
 			if err := svr.Serve(listener); err != nil {
 				p.local.coreLog().coreInfo("CosmosProcess: gRPC server has exited. err=(%v)", err)

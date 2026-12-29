@@ -351,6 +351,9 @@ func (c *CosmosRemote) clientForStartup(startupID uint64) *grpc.ClientConn {
 }
 
 func (c *CosmosRemote) getCurrentClient() *grpc.ClientConn {
+	return c.getCurrentClientContext(context.Background())
+}
+func (c *CosmosRemote) getCurrentClientContext(parent context.Context) *grpc.ClientConn {
 	c.mutex.RLock()
 	if !c.enable || c.current == nil {
 		c.mutex.RUnlock()
@@ -366,7 +369,7 @@ func (c *CosmosRemote) getCurrentClient() *grpc.ClientConn {
 	// itself with dialMu so concurrent callers don't redial, and runs without
 	// the CosmosRemote lock so a slow dial cannot stall other cross-node calls.
 	if client == nil {
-		current.check()
+		current.checkContext(parent)
 		c.mutex.RLock()
 		if c.current == current {
 			client = current.getClient()
@@ -390,7 +393,9 @@ func (c *CosmosRemote) getElement(name string) (*elementRemoteFromSource, *Error
 // Implementation of ID
 
 func (c *CosmosRemote) GetIDInfo() *IDInfo {
-	return c.remote.info
+	c.mutex.RLock()
+	defer c.mutex.RUnlock()
+	return snapshotID(c.remote.info)
 }
 
 func (c *CosmosRemote) String() string {
@@ -472,7 +477,7 @@ func (c *CosmosRemote) CosmosGetAtomID(elem, name string, args ...ArgsForBaseAto
 	if err != nil {
 		return nil, nil, err.AddStack(nil)
 	}
-	id, tracker, gerr := element.GetAtomID(name, nil)
+	id, tracker, gerr := element.GetAtomID(name, nil, args...)
 	if gerr != nil {
 		return nil, nil, asError(gerr).AddStack(nil)
 	}
@@ -572,6 +577,9 @@ func (c *cosmosRemoteVersion) setInfo(info *CosmosNodeVersionInfo) {
 }
 
 func (c *cosmosRemoteVersion) check() bool {
+	return c.checkContext(context.Background())
+}
+func (c *cosmosRemoteVersion) checkContext(parent context.Context) bool {
 	c.dialMu.Lock()
 	if c.dialed {
 		// A successful dial, or one still in flight, owns the current cycle.
@@ -608,7 +616,7 @@ func (c *cosmosRemoteVersion) check() bool {
 	// old blocking-dial fail-fast semantics — calls to a down peer fail here
 	// within ~1s instead of hanging until each RPC's own deadline — by kicking
 	// off the connection and waiting for Ready (TLS handshake included).
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*1) // TODO: timeout
+	ctx, cancel := context.WithTimeout(parent, time.Second)
 	defer cancel()
 	client.Connect()
 	for {
@@ -622,7 +630,7 @@ func (c *cosmosRemoteVersion) check() bool {
 			var conn net.Conn
 			var connEr error
 			if c.process.cluster.grpcTransport == nil {
-				conn, connEr = net.DialTimeout("tcp", info.Address, time.Second*1)
+				conn, connEr = (&net.Dialer{Timeout: time.Second}).DialContext(parent, "tcp", info.Address)
 				if conn != nil {
 					conn.Close()
 				}

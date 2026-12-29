@@ -14,9 +14,10 @@ import (
 const defaultMailID = 0
 
 type mail struct {
-	next *mail
-	id   uint64
-	data any
+	reservation *admission
+	next        *mail
+	id          uint64
+	data        any
 	// allocMode records how this mail was allocated (plain/pool/debug) at
 	// allocMail time. releaseMail switches on this field instead of the global
 	// allocMail* flags, so tests flipping those globals while a mailbox
@@ -154,14 +155,16 @@ type mailboxAbortHandler interface {
 //  4. Mailbox has a condition variable to signal the goroutine when new mail arrives.
 //  5. Mailbox has a handler to process mails.
 type mailBox struct {
-	name    string
-	mutex   sync.Mutex
-	cond    *sync.Cond
-	running bool
-	handler mailboxHandler
-	head    *mail
-	tail    *mail
-	num     uint32
+	userQueued   int
+	exitReserved *mail
+	name         string
+	mutex        sync.Mutex
+	cond         *sync.Cond
+	running      bool
+	handler      mailboxHandler
+	head         *mail
+	tail         *mail
+	num          uint32
 
 	logging *loggingAtomos
 
@@ -250,6 +253,7 @@ func (mb *mailBox) waitPop() *mail {
 		mb.cond.Wait()
 	}
 	mb.num -= 1
+	mb.uncharge(mb.head)
 	if mb.head == mb.tail {
 		m := mb.head
 		mb.head = nil
@@ -287,7 +291,7 @@ func (mb *mailBox) getByID(id uint64) *mail {
 
 func (mb *mailBox) pushHead(m *mail) bool {
 	mb.mutex.Lock()
-	if !mb.running {
+	if !mb.running || !mb.admit(m) {
 		mb.mutex.Unlock()
 		return false
 	}
@@ -310,7 +314,7 @@ func (mb *mailBox) Push(m *mail) bool {
 
 func (mb *mailBox) pushTail(m *mail) bool {
 	mb.mutex.Lock()
-	if !mb.running {
+	if !mb.running || !mb.admit(m) {
 		mb.mutex.Unlock()
 		return false
 	}
@@ -339,6 +343,10 @@ func (mb *mailBox) popAll() (head *mail, num uint32) {
 	}
 	head = mb.head
 	num = mb.num
+	mb.exitReserved = nil
+	for m := head; m != nil && mb.userQueued > 0; m = m.next {
+		mb.uncharge(m)
+	}
 	mb.num = 0
 	mb.head = nil
 	mb.tail = nil
@@ -359,6 +367,7 @@ func (mb *mailBox) popByID(id uint64) *mail {
 	for m != nil {
 		if m.id == id {
 			mb.num -= 1
+			mb.uncharge(m)
 			if pM == nil {
 				mb.head = m.next
 				if m == mb.tail {
@@ -407,6 +416,7 @@ func (mb *mailBox) removeMatchingMail(dm *mail, owner *baseAtomosMail) (ok bool)
 				}
 			}
 			mb.num -= 1
+			mb.uncharge(m)
 			if pM == nil {
 				mb.head = m.next
 				if m == mb.tail {

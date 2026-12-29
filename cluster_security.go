@@ -70,6 +70,8 @@ func validateClientCertificateIdentity(certPEM []byte, cosmos, node string) *Err
 
 func requestCallerID(req any) (*IDInfo, bool) {
 	switch r := req.(type) {
+	case *CancelCallRequest:
+		return r.CallerId, true
 	case *CosmosRemoteSpawnAtomReq:
 		return r.CallerId, true
 	case *CosmosRemoteSyncMessagingByNameReq:

@@ -72,6 +72,7 @@ func lifecycleStrictMode(mode LifecycleMode) bool {
 //		AddElementImplementationWithSpawn(myElementImpl)
 //	atomos.Run(runnable)
 type CosmosRunnable struct {
+	limits        ResourceLimits
 	watchdog      time.Duration
 	editors       map[[32]byte]string
 	syncRanks     map[string]int
@@ -123,6 +124,9 @@ type CosmosRunnable struct {
 // 检查CosmosRunnable是否正确构造。
 func (r *CosmosRunnable) Check() error {
 	// Config
+	if !r.limits.valid() {
+		return NewError(ErrCodeCosmosConfigInvalid, "resource limits cannot be negative")
+	}
 	if r.config == nil {
 		return NewError(ErrCodeRunnableConfigNotFound, "Runnable: Config not found.").AddStack(nil)
 	}

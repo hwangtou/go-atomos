@@ -87,7 +87,7 @@ type testCluster struct {
 	targetServer  *grpc.Server
 }
 
-func newTestCosmosProcessSimulateCluster(t *testing.T, cosmosName, cosmosNodePrefix string) *testCluster {
+func newTestCosmosProcessSimulateCluster(t *testing.T, cosmosName, cosmosNodePrefix string, sourceOptions ...grpc.DialOption) *testCluster {
 	tc := &testCluster{
 		t: t,
 	}
@@ -136,7 +136,7 @@ func newTestCosmosProcessSimulateCluster(t *testing.T, cosmosName, cosmosNodePre
 	// up (or fails fast), so every subsequent RPC in the test starts from a
 	// ready connection. (NewClient remains correct for production.)
 	dialCtx, dialCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	sourceConn, er := grpc.DialContext(dialCtx, fmt.Sprintf("127.0.0.1:%d", tc.targetPort), dialOption, grpc.WithBlock())
+	sourceConn, er := grpc.DialContext(dialCtx, fmt.Sprintf("127.0.0.1:%d", tc.targetPort), append([]grpc.DialOption{dialOption, grpc.WithBlock()}, sourceOptions...)...)
 	dialCancel()
 	if er != nil {
 		t.Fatalf("Failed to dial source→target :%d: %v", tc.targetPort, er)
@@ -243,6 +243,7 @@ func (tc *testCluster) newTestGRPCServer(process *CosmosProcess) (*grpc.Server, 
 	}
 	RegisterAtomosRemoteServiceServer(svr, grpcImpl)
 	RegisterWaitProbeServer(svr, waitProbeServer{p: process})
+	RegisterCallControlServer(svr, callControlServer{p: process})
 	go func() {
 		if err := svr.Serve(listener); err != nil {
 			tc.t.Fatalf("CosmosProcess: gRPC server serve failed. err=(%v)", err)

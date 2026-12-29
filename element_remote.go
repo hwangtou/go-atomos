@@ -80,7 +80,7 @@ type ElementRemote struct {
 }
 
 func (e *ElementRemote) GetIDInfo() *IDInfo {
-	return e.remote.info
+	return snapshotID(e.remote.info)
 }
 
 func (e *ElementRemote) String() string {
@@ -138,7 +138,7 @@ func (e *ElementRemote) GetAtomID(name string, _ *IDTrackerInfo, args ...ArgsFor
 		defer e.cosmos.process.observeRPC("ElementGetAtomID", time.Now())
 	}
 	if e.cosmos != nil && e.cosmos.process != nil && e.cosmos.process.lifecycle != nil {
-		lookup, conn, lookupErr := e.lookupControlled(name)
+		lookup, conn, lookupErr := e.lookupControlled(name, args...)
 		if lookupErr != nil {
 			return nil, nil, lookupErr
 		}
@@ -163,7 +163,7 @@ func (e *ElementRemote) GetAtomID(name string, _ *IDTrackerInfo, args ...ArgsFor
 			return nil, nil, NewErrorf(lifecycleAtomStateErrorCode(lookup.State), "lifecycle: atom is %s", lookup.State)
 		}
 	}
-	cli, conn, ctx, cancel, err := e.remote.getCliWithConn(atomosClientTimeout)
+	cli, conn, ctx, cancel, err := e.remote.getCliContext(resolutionContext(args), atomosClientTimeout, false)
 	if err != nil {
 		return nil, nil, err.AddStack(nil)
 	}

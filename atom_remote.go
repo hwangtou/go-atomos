@@ -93,7 +93,7 @@ type AtomRemote struct {
 }
 
 func (a *AtomRemote) GetIDInfo() *IDInfo {
-	return a.remote.info
+	return snapshotID(a.remote.info)
 }
 
 func (a *AtomRemote) String() string {

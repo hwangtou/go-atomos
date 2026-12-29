@@ -21,14 +21,15 @@ type asyncRetryQueue struct {
 }
 
 type asyncRetryManager struct {
-	clock       Clock
-	mutex       sync.Mutex
-	queues      map[string]*asyncRetryQueue
-	closed      bool
-	maxAttempts int
-	maxQueue    int
-	shouldRetry func(error) bool
-	backoff     func(attempt int) time.Duration
+	clock           Clock
+	mutex           sync.Mutex
+	queues          map[string]*asyncRetryQueue
+	closed          bool
+	maxAttempts     int
+	maxQueue        int
+	maxTotal, total int
+	shouldRetry     func(error) bool
+	backoff         func(attempt int) time.Duration
 }
 
 func newAsyncRetryManager(clock Clock, shouldRetry func(error) bool, backoff func(attempt int) time.Duration) *asyncRetryManager {
@@ -45,7 +46,7 @@ func newAsyncRetryManager(clock Clock, shouldRetry func(error) bool, backoff fun
 		}
 	}
 	return &asyncRetryManager{
-		clock: clock, queues: map[string]*asyncRetryQueue{}, maxAttempts: 8, maxQueue: 1024,
+		clock: clock, queues: map[string]*asyncRetryQueue{}, maxAttempts: 8, maxQueue: 1024, maxTotal: 8192,
 		shouldRetry: shouldRetry, backoff: backoff,
 	}
 }
@@ -58,6 +59,10 @@ func (m *asyncRetryManager) submit(target, messageID string, deliver func(attemp
 	if m.closed {
 		m.mutex.Unlock()
 		return NewError(ErrCodeAtomosIsNotRunning, "AsyncRetry: manager is stopped").AddStack(nil)
+	}
+	if m.total >= m.maxTotal {
+		m.mutex.Unlock()
+		return NewError(ErrCodeAsyncRetryQueueFull, "process retry budget exhausted")
 	}
 	queue := m.queues[target]
 	if queue == nil {
@@ -74,6 +79,7 @@ func (m *asyncRetryManager) submit(target, messageID string, deliver func(attemp
 			return NewError(ErrCodeAsyncDuplicateMessage, "AsyncRetry: duplicate pending message ID").AddStack(nil)
 		}
 	}
+	m.total++
 	queue.requests = append(queue.requests, &asyncRetryRequest{
 		target: target, messageID: messageID, deliver: deliver, terminal: terminal, attempt: 1,
 	})
@@ -117,6 +123,8 @@ func (m *asyncRetryManager) run(target string, queue *asyncRetryQueue) {
 		return
 	}
 	if err == nil || request.attempt >= m.maxAttempts || !m.shouldRetry(err) || m.closed {
+		m.total--
+		queue.requests[0] = nil
 		queue.requests = queue.requests[1:]
 		terminal = true
 		terminalErr = err
@@ -154,6 +162,8 @@ func (m *asyncRetryManager) close() {
 			start = 1
 		}
 		terminal = append(terminal, queue.requests[start:]...)
+		m.total -= len(queue.requests) - start
+		clear(queue.requests[start:])
 		queue.requests = queue.requests[:start]
 		if !queue.executing {
 			delete(m.queues, target)

@@ -21,6 +21,7 @@ const (
 	ArgTypeBaseAtomosWaitChain   ArgType = 8
 	ArgTypeBaseAtomosOperationID ArgType = 9
 	ArgTypeBaseAtomosRetryable   ArgType = 10
+	argTypeCallContext           ArgType = 16
 
 	// ArgsForTask
 

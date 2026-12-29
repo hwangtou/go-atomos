@@ -60,8 +60,12 @@ const (
 // Atomos Mail
 
 type baseAtomosMail struct {
-	localWait waitRegistration
-	manager   *managerRequest
+	finishAsync func()
+	ctx         context.Context
+	request     Execution
+	overloaded  bool
+	localWait   waitRegistration
+	manager     *managerRequest
 	// 具体的Mail实例
 	// Concrete Mail instance.
 	mail *mail
@@ -169,15 +173,7 @@ func initBaseAtomosMailSync(am *baseAtomosMail, from ID, name string, arg proto.
 	// argument is owned by the caller for the whole call. Still, the argument
 	// crosses goroutine boundaries (caller -> mailbox), so we clone it by
 	// default to prevent the handler from mutating the caller's message.
-	if arg != nil {
-		if shouldArgumentClone {
-			am.arg = proto.Clone(arg)
-		} else {
-			am.arg = arg
-		}
-	} else {
-		am.arg = nil
-	}
+	am.arg = proto.Clone(arg)
 	am.waitCh = make(chan *mailReply, 1)
 }
 
@@ -185,15 +181,7 @@ func initBaseAtomosMailAsync(am *baseAtomosMail, from ID, name string, startupID
 	am.mailType = BaseAtomosMailAsync
 	am.from = from
 	am.name = name
-	if arg != nil {
-		if shouldArgumentClone {
-			am.arg = proto.Clone(arg)
-		} else {
-			am.arg = arg
-		}
-	} else {
-		am.arg = nil
-	}
+	am.arg = proto.Clone(arg)
 	am.startupID = startupID
 	am.asyncID = asyncID
 }
@@ -204,8 +192,8 @@ func initAsyncMessageCallbackMail(am *baseAtomosMail, from ID, name string, star
 	am.mailType = BaseAtomosMailOnAsyncCallback
 	am.from = from
 	am.name = name
-	am.arg = arg
-	am.err = err
+	am.arg = proto.Clone(arg)
+	am.err = err // PushAsyncMessageCallback snapshots the error with asError.
 	am.startupID = startupID
 	am.asyncID = asyncID
 }
@@ -335,6 +323,10 @@ func (m *baseAtomosMail) waitReply(a *BaseAtomos, helper *baseAtomosHelper) (res
 	}
 	timer := a.process.getClock().NewTimer(timeout)
 	defer timer.Stop()
+	var done <-chan struct{}
+	if m.ctx != nil {
+		done = m.ctx.Done()
+	}
 	var reply *mailReply
 	var probe <-chan time.Time
 	if m.waitID != "" && a.process.cluster.remoteCosmos != nil {
@@ -378,6 +370,12 @@ func (m *baseAtomosMail) waitReply(a *BaseAtomos, helper *baseAtomosHelper) (res
 			releaseMail(m.mail)
 			return nil, a.process.crossCycle(m.from.GetIDInfo(), a.id, m.name, path)
 		case reply = <-waitCh:
+		case <-done:
+			removed := a.mailbox.removeOwnedMail(m)
+			if removed {
+				releaseMail(m.mail)
+			}
+			return nil, contextFailure(m.ctx, !removed)
 		case <-timer.C():
 			if a.mailbox.removeOwnedMail(m) {
 				releaseMail(m.mail)

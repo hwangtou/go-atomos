@@ -69,7 +69,7 @@ func (a *atomosRemoteService) getAtomID(ctx context.Context, req *CosmosRemoteGe
 	}()
 	rsp := &CosmosRemoteGetAtomIDRsp{}
 	if a.process.lifecycle != nil {
-		lookup, err := a.process.lifecycle.lookup(req.Element, req.Atom)
+		lookup, err := a.process.lifecycle.lookupContext(ctx, req.Element, req.Atom)
 		if err != nil {
 			rsp.Error = err
 			return rsp, nil
@@ -109,7 +109,7 @@ func (a *atomosRemoteService) getAtomID(ctx context.Context, req *CosmosRemoteGe
 		return rsp, nil
 	}
 	// Get atom.
-	atom, _, err := elem.GetAtomID(req.Atom, nil)
+	atom, _, err := elem.GetAtomID(req.Atom, nil, WithCallContext(ctx))
 	//a.process.logging.PushLogging(elem.GetIDInfo(), LogLevel_Debug, fmt.Sprintf("GetAtomID: element=(%s) atom=(%s) atom=(%v) err=(%v)", req.Element, req.Atom, atom, err))
 	if err != nil {
 		rsp.Error = asError(err).AddStack(a.process.local)
@@ -358,6 +358,10 @@ func (a *atomosRemoteService) syncMessagingByName(ctx context.Context, req *Cosm
 		}
 		switch req.To.Type {
 		case IDType_Atom:
+			if req.To.StartupId != 0 && req.To.StartupId != a.process.startupID {
+				rsp.Error = NewError(ErrCodeAtomInstanceMismatch, "actor belongs to a previous process")
+				return rsp, nil
+			}
 			atom, err := elem.getAtomFromRemote(req.To.Atom, req.To.InstanceId)
 			if err != nil {
 				rsp.Error = err.AddStack(a.process.local)
@@ -376,6 +380,7 @@ func (a *atomosRemoteService) syncMessagingByName(ctx context.Context, req *Cosm
 		if token != "" && len(req.CosmosArgs.GetWaitChain()) > 0 {
 			ext[len(ext)-1] = argBaseAtomosWaitChain{chain: req.CosmosArgs.WaitChain, incoming: token}
 		}
+		ext = incomingCall(ctx, ext)
 		out, serr := id.SyncMessagingByName(callerID, req.Message, in, ext...)
 		if out != nil {
 			rsp.Reply, _ = anypb.New(out)
@@ -448,6 +453,10 @@ func (a *atomosRemoteService) asyncMessagingByName(ctx context.Context, req *Cos
 	}
 	switch req.ToId.Type {
 	case IDType_Atom:
+		if req.ToId.StartupId != 0 && req.ToId.StartupId != a.process.startupID {
+			rsp.Error = NewError(ErrCodeAtomInstanceMismatch, "actor belongs to a previous process")
+			return rsp, nil
+		}
 		atom, err := elem.getAtomFromRemote(req.ToId.Atom, req.ToId.InstanceId)
 		if err != nil {
 			rsp.Error = err.AddStack(a.process.local)
@@ -474,6 +483,7 @@ func (a *atomosRemoteService) asyncMessagingByName(ctx context.Context, req *Cos
 	if req.MessageId != "" {
 		ext = append(ext, ArgBaseAtomosRetryable(req.MessageId))
 	}
+	ext = incomingCall(ctx, ext)
 	if err := id.AsyncMessagingByName(callerID, req.Message, in, callback, ext...); err != nil {
 		rsp.Error = asError(err).AddStack(a.process.local)
 		return rsp, nil

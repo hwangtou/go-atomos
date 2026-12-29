@@ -1,0 +1,14 @@
+syntax = "proto3";
+package atomos;
+option go_package = "github.com/hwangtou/go-atomos/v3;atomos";
+import "atomos.proto";
+
+// Cooperative cancellation after an asynchronous enqueue RPC has returned.
+// Only the original authenticated node can cancel its outstanding request.
+service CallControl {
+  rpc Cancel(CancelCallRequest) returns (Nil);
+}
+message CancelCallRequest {
+  IDInfo caller_id = 1;
+  string request_id = 2;
+}

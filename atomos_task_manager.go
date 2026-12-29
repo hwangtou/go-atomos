@@ -226,6 +226,9 @@ func (at *atomosTaskManager) Add(taskClosure TaskFn) (taskID uint64, err error) 
 	if ok := at.atomos.mailbox.pushTail(am.mail); !ok {
 		delete(at.tasks, curID)
 		releaseMail(am.mail)
+		if am.overloaded {
+			return 0, ErrHandlerBusy
+		}
 		return 0, NewErrorf(ErrCodeAtomosIsNotRunning,
 			"AtomosTask: Atomos is not running. Add task failed.").AddStack(nil)
 	}

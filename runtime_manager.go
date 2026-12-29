@@ -300,6 +300,10 @@ func (ds *debugServer) handleActor(w http.ResponseWriter, r *http.Request) {
 	am.manager = req
 	if !a.mailbox.pushTail(am.mail) {
 		releaseMail(am.mail)
+		if am.overloaded {
+			http.Error(w, "mailbox busy", http.StatusTooManyRequests)
+			return
+		}
 		http.Error(w, "actor stopped", 409)
 		return
 	}

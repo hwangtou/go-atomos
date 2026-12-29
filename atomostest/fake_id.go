@@ -133,7 +133,10 @@ func (f *FakeID) SetWormholeError(err error) {
 func (f *FakeID) GetIDInfo() *atomos.IDInfo {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.info
+	if f.info == nil {
+		return nil
+	}
+	return proto.Clone(f.info).(*atomos.IDInfo)
 }
 
 func (f *FakeID) String() string {

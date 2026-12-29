@@ -53,7 +53,7 @@ func (e *ElementRemote) spawnControlled(callerID ID, name string, arg proto.Mess
 		buf := lifecycleMessageBytes(arg)
 		fingerprint = lifecycleFingerprint(AtomOperationKind_AtomOperationKindSpawn, e.remote.info.Element, name, buf, nil)
 	}
-	cli, conn, ctx, cancel, err := e.remote.getCliWithConn(atomosClientTimeout)
+	cli, conn, ctx, cancel, err := e.remote.getCliContext(resolutionContext(args), atomosClientTimeout, false)
 	if err != nil {
 		return nil, err
 	}
@@ -144,8 +144,8 @@ func helperRemoteArgs(args []ArgsForBaseAtomos) *CosmosArgs {
 	return createBaseAtomosHelper(BaseAtomosMailSync, remote).getRemoteArg()
 }
 
-func (e *ElementRemote) lookupControlled(name string) (*CosmosRemoteLookupAtomRsp, *grpc.ClientConn, *Error) {
-	cli, conn, ctx, cancel, err := e.remote.getCliWithConn(atomosClientTimeout)
+func (e *ElementRemote) lookupControlled(name string, args ...ArgsForBaseAtomos) (*CosmosRemoteLookupAtomRsp, *grpc.ClientConn, *Error) {
+	cli, conn, ctx, cancel, err := e.remote.getCliContext(resolutionContext(args), atomosClientTimeout, false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -231,7 +231,7 @@ func (c *CosmosLocal) strictSpawn(callerID SelfID, element Element, elemName, na
 }
 
 func (c *CosmosLocal) strictGet(elemName, name string, args ...ArgsForBaseAtomos) (ID, *IDTracker, error) {
-	lookup, err := c.process.lifecycle.lookup(elemName, name)
+	lookup, err := c.process.lifecycle.lookupContext(resolutionContext(args), elemName, name)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -261,7 +261,7 @@ func (c *CosmosLocal) strictGet(elemName, name string, args ...ArgsForBaseAtomos
 		if remoteErr != nil {
 			return nil, nil, remoteErr
 		}
-		remoteLookup, conn, remoteErr := elem.ElementRemote.lookupControlled(name)
+		remoteLookup, conn, remoteErr := elem.ElementRemote.lookupControlled(name, args...)
 		if remoteErr != nil {
 			return nil, nil, remoteErr
 		}
@@ -281,6 +281,9 @@ func (c *CosmosLocal) strictGet(elemName, name string, args ...ArgsForBaseAtomos
 		element, localErr := c.getGlobalElement(elemName, name)
 		if localErr != nil {
 			return nil, nil, localErr
+		}
+		if expired := contextFailure(resolutionContext(args), false); expired != nil {
+			return nil, nil, expired
 		}
 		return c.strictSpawn(c, element, elemName, name, nil, args...)
 	default:

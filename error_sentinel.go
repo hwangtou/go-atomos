@@ -32,7 +32,7 @@ var (
 	ErrAsyncCallbackCancelledByHalt error = &Error{Code: ErrCodeAsyncCallbackCancelledByHalt, Message: "async callback cancelled by atom halt"}
 	ErrAsyncRetryQueueFull          error = &Error{Code: ErrCodeAsyncRetryQueueFull, Message: "async retry queue is full"}
 	ErrAsyncDuplicateMessage        error = &Error{Code: ErrCodeAsyncDuplicateMessage, Message: "duplicate asynchronous message"}
-	ErrHandlerBusy                  error = &Error{Code: ErrCodeHandlerBusy, Message: "handler watchdog rejected admission"}
+	ErrHandlerBusy                  error = &Error{Code: ErrCodeHandlerBusy, Message: "handler admission rejected by watchdog or resource limits"}
 	ErrAsyncRetryUnavailable        error = &Error{Code: ErrCodeAsyncRetryUnavailable, Message: "async retry is unavailable"}
 	ErrOwnershipLost                error = &Error{Code: ErrCodeOwnershipLost, Message: "atom ownership lost"}
 	ErrOwnershipNotReady            error = &Error{Code: ErrCodeOwnershipNotReady, Message: "atom ownership is not ready"}

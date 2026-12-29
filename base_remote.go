@@ -114,21 +114,35 @@ func (a *BaseRemote) getCli(timeout time.Duration) (AtomosRemoteServiceClient, c
 }
 
 func (a *BaseRemote) getCliWithConn(timeout time.Duration) (AtomosRemoteServiceClient, *grpc.ClientConn, context.Context, context.CancelFunc, *Error) {
+	return a.getCliContext(nil, timeout, false)
+}
+
+func (a *BaseRemote) getCliContext(parent context.Context, timeout time.Duration, pinned bool) (AtomosRemoteServiceClient, *grpc.ClientConn, context.Context, context.CancelFunc, *Error) {
+	if parent == nil {
+		parent = context.Background()
+	}
+	if err := contextFailure(parent, false); err != nil {
+		return nil, nil, nil, nil, err
+	}
+
 	// Return the exact selected connection so a newly resolved ID can be pinned
 	// to the same version that served its resolution RPC.
 	conn := a.validPinnedConn()
+	if conn == nil && pinned {
+		return nil, nil, nil, nil, NewError(ErrCodeAtomInstanceMismatch, "pinned connection is closed")
+	}
 	if conn == nil && a.info != nil && a.info.Fence != 0 {
 		return nil, nil, nil, nil, NewError(ErrCodeOwnershipLost, "AtomRemote: fenced ID connection is no longer valid").AddStack(nil)
 	}
 	if conn == nil {
-		conn = a.cosmos.getCurrentClient()
+		conn = a.cosmos.getCurrentClientContext(parent)
 	}
 	if conn == nil {
 		return nil, nil, nil, nil, NewError(ErrCodeCosmosRemoteConnectFailed, "AtomRemote: SyncMessagingByName client error.").AddStack(nil)
 	}
 
 	client := NewAtomosRemoteServiceClient(conn)
-	ctx, cancel := context.WithTimeout(context.Background(), timeout+atomosClientTimeout)
+	ctx, cancel := context.WithTimeout(parent, timeout+atomosClientTimeout)
 	return client, conn, ctx, cancel, nil
 }
 
@@ -198,7 +212,12 @@ func (a *BaseRemote) PushSyncMessage(from ID, name string, in proto.Message, ext
 
 	// A remote sync call without an explicit timeout is bounded by the same
 	// process-wide default as local sync calls (plus the client margin).
-	client, ctx, cancel, cerr := a.getCli(a.cosmos.process.syncCallTimeout(helper.timeout))
+	finish, invalid := helper.prepareCall(a.cosmos.process, from, true)
+	if invalid != nil {
+		return nil, invalid
+	}
+	defer finish()
+	client, _, ctx, cancel, cerr := a.getCliContext(helper.ctx, a.cosmos.process.syncCallTimeout(helper.timeout), helper.pinned)
 	if cerr != nil {
 		return nil, cerr.AddStack(nil)
 	}
@@ -214,7 +233,7 @@ func (a *BaseRemote) PushSyncMessage(from ID, name string, in proto.Message, ext
 	}
 	// A returning chain triggers a live probe. Only the mailbox executing
 	// this call contributes a wait, regardless of the supplied caller ID.
-	wait, fail := a.cosmos.process.beginDependency(a.info, 0, "remote", name)
+	wait, fail := helper.dependency(a.cosmos.process, a.info, 0, "remote", name)
 	if fail != nil {
 		return nil, fail
 	}
@@ -223,7 +242,7 @@ func (a *BaseRemote) PushSyncMessage(from ID, name string, in proto.Message, ext
 	if wait.token != "" {
 		ctx = metadata.AppendToOutgoingContext(ctx, waitHeader, wait.token)
 	}
-	rsp, er := client.SyncMessagingByName(ctx, &CosmosRemoteSyncMessagingByNameReq{
+	rsp, er := client.SyncMessagingByName(helper.outgoingContext(ctx), &CosmosRemoteSyncMessagingByNameReq{
 		CallerId:   from.GetIDInfo(),
 		To:         a.info,
 		CosmosArgs: withWaitChain(helper.getRemoteArg(), outChain),
@@ -269,6 +288,11 @@ func (a *BaseRemote) PushAsyncMessage(callerID ID, name string, in proto.Message
 	if callerID == nil {
 		return NewError(ErrCodeFrameworkIncorrectUsage, "BaseRemote: async caller is nil")
 	}
+	if helper.ctx != nil {
+		if _, invalid := helper.prepareCall(a.rpcProcess(), callerID, false); invalid != nil {
+			return invalid
+		}
+	}
 	var arg *anypb.Any
 	if in != nil {
 		var er error
@@ -292,7 +316,10 @@ func (a *BaseRemote) pushAsyncMessageOnce(callerID ID, name string, arg *anypb.A
 		if err != nil {
 			return err
 		}
-		startupID, asyncID = callerInternal.asyncSet(callback)
+		startupID, asyncID = registerPending(callerInternal, callback, helper.ctx)
+		if startupID == 0 && asyncID == 0 {
+			return ErrHandlerBusy
+		}
 		if asyncID == 0 {
 			return nil
 		}
@@ -312,7 +339,7 @@ func rejectAsyncSend(caller idInternal, asyncID uint64, err error) error {
 	case *atomRemoteInTargetProcess, *elementRemoteInTargetProcess, *cosmosRemoteInTargetProcess:
 		return err
 	}
-	if asyncID != 0 && caller.asyncPop(asyncID) == nil {
+	if asyncID != 0 && withdrawCallback(caller, asyncID) == nil {
 		return nil
 	}
 	return err
@@ -327,7 +354,10 @@ func (a *BaseRemote) pushRetryableAsyncMessage(callerID ID, name string, arg *an
 		if err != nil {
 			return err
 		}
-		startupID, asyncID = callerInternal.asyncSet(callback)
+		startupID, asyncID = registerPending(callerInternal, callback, helper.ctx)
+		if startupID == 0 && asyncID == 0 {
+			return ErrHandlerBusy
+		}
 		if asyncID == 0 {
 			return nil
 		}
@@ -338,7 +368,7 @@ func (a *BaseRemote) pushRetryableAsyncMessage(callerID ID, name string, arg *an
 		}
 		terminalCallback := callback
 		if callerInternal != nil && asyncID != 0 {
-			terminalCallback = callerInternal.asyncPop(asyncID)
+			terminalCallback = withdrawCallback(callerInternal, asyncID)
 		}
 		a.terminateAsyncMessageCallback(name, terminalCallback, failure)
 	}
@@ -358,15 +388,25 @@ func (a *BaseRemote) pushRetryableAsyncMessage(callerID ID, name string, arg *an
 }
 
 func (a *BaseRemote) sendAsyncMessage(callerID ID, name string, arg *anypb.Any, helper *baseAtomosHelper, messageID string, startupID, asyncID uint64) error {
-	client, ctx, cancel, err := a.getCli(helper.timeout)
+	timeout := helper.timeout
+	if helper.ctx != nil {
+		if d, ok := helper.ctx.Deadline(); ok {
+			timeout = time.Until(d)
+		}
+	}
+	client, conn, ctx, cancel, err := a.getCliContext(helper.ctx, timeout, helper.pinned)
 	if err != nil {
 		return err.AddStack(nil)
 	}
 	defer cancel()
-	rsp, er := client.AsyncMessagingByName(ctx, &CosmosRemoteAsyncMessagingByNameReq{
+	detach := helper.watchCancellation(conn, callerID, asyncID)
+	rsp, er := client.AsyncMessagingByName(helper.outgoingContext(ctx), &CosmosRemoteAsyncMessagingByNameReq{
 		CallerId: callerID.GetIDInfo(), ToId: a.info, CosmosArgs: helper.getRemoteArg(),
 		StartupId: startupID, AsyncId: asyncID, Message: name, Args: arg, MessageId: messageID,
 	})
+	if er != nil || rsp == nil || rsp.Error != nil {
+		detach()
+	}
 	if er != nil {
 		return grpcErrorToError(er).AddStack(nil)
 	}

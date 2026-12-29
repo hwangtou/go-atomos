@@ -139,7 +139,7 @@ func (a *atomosRemoteService) GetAtomOperation(_ context.Context, req *CosmosRem
 	return rsp, nil
 }
 
-func (a *atomosRemoteService) LookupAtom(_ context.Context, req *CosmosRemoteLookupAtomReq) (*CosmosRemoteLookupAtomRsp, error) {
+func (a *atomosRemoteService) LookupAtom(ctx context.Context, req *CosmosRemoteLookupAtomReq) (*CosmosRemoteLookupAtomRsp, error) {
 	defer func() { Recover(a.process.local) }()
 	rsp := &CosmosRemoteLookupAtomRsp{State: AtomLifecycleState_AtomLifecycleStateUnknown}
 	if req == nil || req.Id == nil {
@@ -151,7 +151,7 @@ func (a *atomosRemoteService) LookupAtom(_ context.Context, req *CosmosRemoteLoo
 		return rsp, nil
 	}
 	if a.process.lifecycle != nil {
-		lookup, err := a.process.lifecycle.lookup(req.Id.Element, req.Id.Atom)
+		lookup, err := a.process.lifecycle.lookupContext(ctx, req.Id.Element, req.Id.Atom)
 		if lookup != nil {
 			rsp = lookup // includes the obsolete ID as a recovery precondition
 		}
