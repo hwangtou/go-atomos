@@ -9,6 +9,9 @@ export GOWORK=off
 go build -o "$client/protoc-gen-go-atomos" ./protoc-gen-go-atomos
 export PATH="$client:$PATH"
 cd "$client"
+# TMPDIR can live inside another checkout. The scratch consumer has no
+# history of its own and must not inherit the enclosing workspace revision.
+export GOFLAGS="${GOFLAGS:-} -buildvcs=false"
 go mod init example.org/client
 go mod edit -require=github.com/hwangtou/go-atomos/v3@v3.0.0-beta.0 \
   -replace=github.com/hwangtou/go-atomos/v3="$root"
