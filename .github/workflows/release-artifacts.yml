@@ -1,0 +1,28 @@
+name: Stage release archives
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  archives:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.24.x"
+      - name: Stage archives from clean HEAD
+        env:
+          ATOMOS_RELEASE_DIR: ${{ runner.temp }}/archives
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then export ATOMOS_VERSION="$GITHUB_REF_NAME"; fi
+          make package-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: go-atomos-${{ github.sha }}
+          path: ${{ runner.temp }}/archives
+          if-no-files-found: error

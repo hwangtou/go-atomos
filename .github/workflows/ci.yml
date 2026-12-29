@@ -150,5 +150,10 @@ jobs:
         run: git diff --exit-code bc19f897565e9571c1360973e51270a8d2d9f834 HEAD -- conformance/v3
       - name: Rehearse mixed-version transitions
         run: make test-transitions
-      - name: Validate load instrumentation
-        run: go test -short -tags 'integration release performance' -run '^TestReleaseLoad$' -count=1 .
+      - name: Check quorum, SQLite restore, concurrency and short instrumentation runs
+        run: make test-resilience
+      - name: Check published RC1 in an independent module
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes protobuf-compiler
+          make test-published

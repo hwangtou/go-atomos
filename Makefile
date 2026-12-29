@@ -90,3 +90,22 @@ test-load:
 
 rc-check:
 	sh scripts/check-release.sh
+
+.PHONY: test-resilience test-hosts test-endurance test-published package-release
+
+test-resilience:
+	sh scripts/test-resilience.sh
+
+test-hosts:
+	bash scripts/test-hosts.sh
+
+# Full duration is fixed. The short smoke check cannot qualify as endurance.
+test-endurance:
+	go test -tags 'integration release rc2' -count=1 -run '^TestRC2Endurance$$' -timeout=25h -v .
+
+PUBLISHED_REVISION ?= cf5b3914df333eb4947b91d7582611419ff619a4
+test-published:
+	sh scripts/test-v3-client.sh "$(PUBLISHED_REVISION)"
+
+package-release:
+	bash scripts/package-release.sh
