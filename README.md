@@ -66,7 +66,7 @@ performance gates and Go, Python and Rust worker examples.
   edit actor-provided JSON views. See the
   [two-node walkthrough](docs/RUNTIME_MANAGER.md).
 
-Requires Go 1.24+.
+Requires Go 1.26.12+.
 
 ## Quickstart
 

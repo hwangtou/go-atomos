@@ -25,7 +25,12 @@ case "$#" in
     export GOMODCACHE="$client/modules" GOBIN="$client"
     export GOFLAGS="-buildvcs=false -modcacherw"
     go mod init example.org/client
-    version=$(go list -m -f '{{.Version}}' "$module@$1")
+    # An untagged push can take time to reach the public proxy.
+    for delay in 2 5 10 20 0; do
+      if version=$(go list -m -f '{{.Version}}' "$module@$1"); then break; fi
+      test "$delay" -gt 0 || exit 1
+      sleep "$delay"
+    done
     go mod edit -require="$module@$version"
     go mod download "$module"
     root=$(go list -m -f '{{if not .Replace}}{{.Dir}}{{end}}' "$module")

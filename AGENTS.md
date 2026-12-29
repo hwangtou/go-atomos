@@ -18,7 +18,7 @@ Guidance for AI agents and contributors working in this repository.
 
 ## Build and test
 
-Requires Go 1.24 or newer (see `go.mod`).
+Requires Go 1.26.12 or newer (see `go.mod`).
 
 ```sh
 go build ./...

@@ -192,13 +192,13 @@ func boolFlag(b *bool) bool {
 
 func logAndExit(process *CosmosProcess, format string, err error) {
 	msg := fmt.Sprintf(format, err)
-	process.Self().coreLog().coreFatal(msg)
+	process.Self().coreLog().coreFatal("%s", msg)
 	log.Print(msg)
 	os.Exit(1)
 }
 
 func logAndInfo(process *CosmosProcess, msg string) {
-	process.Self().coreLog().coreInfo(msg)
+	process.Self().coreLog().coreInfo("%s", msg)
 	log.Print(msg)
 }
 
@@ -208,13 +208,13 @@ func checkAppOrExit(app *App, process *CosmosProcess) {
 	isRunning, processID, err := app.Check()
 	if err != nil && !isRunning {
 		msg := fmt.Sprintf("App: Check failed. err=(%v)", err)
-		process.Self().coreLog().coreFatal(msg)
+		process.Self().coreLog().coreFatal("%s", msg)
 		log.Print(msg)
 		os.Exit(1)
 	}
 	if isRunning {
 		msg := fmt.Sprintf("App: App is already running. pid=(%d)", processID)
-		process.Self().coreLog().coreFatal(msg)
+		process.Self().coreLog().coreFatal("%s", msg)
 		log.Print(msg)
 		os.Exit(1)
 	}

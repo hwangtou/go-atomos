@@ -11,7 +11,7 @@ an Atomos application from development to production.
 Minimal Dockerfile for an Atomos app:
 
 ```dockerfile
-FROM golang:1.24 AS build
+FROM golang:1.26.12 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

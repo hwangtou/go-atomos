@@ -296,7 +296,7 @@ func (c *CosmosLocal) onWormhole(from ID, wormhole BaseAtomosWormhole) *Error {
 	holder, ok := c.atomos.instance.(AtomosAcceptWormhole)
 	if !ok || holder == nil {
 		err := NewErrorf(ErrCodeOperationUnsupported, "Cosmos: Not supported wormhole. type=(%T)", c.atomos.instance)
-		c.Log().Error(err.Message)
+		c.Log().Error("%s", err.Message)
 		return err
 	}
 	if err := holder.AcceptWormhole(from, wormhole); err != nil {

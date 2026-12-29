@@ -17,7 +17,7 @@ This procedure uses disposable Linux processes, private guests and synthetic led
 | Published installation | `make test-published` | A new module cache, the remote generator, new bindings and a working external consumer. No local replacement. |
 | Release artifacts | `make package-release` | Test the exact archives and verify SHA-256 before distribution. This target only stages files. |
 
-`make test-resilience` needs Python 3 with sqlite3 and etcdutl 3.6.4. When the tool is absent, the script builds the pinned version in a temporary module. It runs the load smoke test separately to keep embedded etcd metrics isolated. Run the full load tests without competing builds.
+`make test-resilience` needs Python 3 with sqlite3 and etcdutl 3.6.18. When the tool is absent, the script builds the pinned version in a temporary module. It runs the load smoke test separately to keep embedded etcd metrics isolated. Run the full load tests without competing builds.
 
 ### Interpreting pauses
 
@@ -64,7 +64,7 @@ Operate from an explicit registry of trusted endpoints. Use a secret manager, pr
 
 ## Verify the published client and stage a release
 
-The default public reference is RC1 at `cf5b3914df333eb4947b91d7582611419ff619a4`. After a new commit is published, run `make test-published PUBLISHED_REVISION=<full-commit-or-tag>` against that exact revision. Go may fail to resolve an untagged v3 module when installing a standalone generator through an implicit latest query. The fixture selects the published pseudo-version in the consumer go.mod first, then installs the matching generator from that module graph. Verify the actual public tag again when it exists.
+The default public reference is the post-RC2 runtime at `bc8ddabc662b7a1273d39c403227e9f52d8138ea`. After a new commit is published, run `make test-published PUBLISHED_REVISION=<full-commit-or-tag>` against that exact revision. Go may fail to resolve an untagged v3 module when installing a standalone generator through an implicit latest query. The fixture selects the published pseudo-version in the consumer go.mod first, then installs the matching generator from that module graph. Verify the actual public tag again when it exists.
 
 ```sh
 export ATOMOS_RELEASE_DIR="$HOME/atomos-archives"

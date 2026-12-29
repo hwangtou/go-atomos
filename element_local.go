@@ -562,14 +562,14 @@ func (e *ElementLocal) onStopping(from ID, cancelled []uint64) (err *Error) {
 	if !ok || persistence == nil {
 		err = NewErrorf(ErrCodeAtomKillElementNotImplementAutoDataPersistence,
 			"Element: onStopping, saving data error, no auto data persistence. id=(%s)", e.GetIDInfo().Info()).AddStack(e)
-		e.Log().Fatal(err.Error())
+		e.Log().Fatal("%s", err.Error())
 		goto autoLoad
 	}
 	elemPersistence = persistence.ElementAutoData()
 	if elemPersistence == nil {
 		err = NewErrorf(ErrCodeAtomKillElementNotImplementAutoDataPersistence,
 			"Element: onStopping, saving data error, no element auto data persistence. id=(%s)", e.GetIDInfo().Info()).AddStack(e)
-		e.Log().Fatal(err.Error())
+		e.Log().Fatal("%s", err.Error())
 		return err
 	}
 	if err = asError(elemPersistence.SetElementData(data)); err != nil {

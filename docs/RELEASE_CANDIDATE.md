@@ -4,7 +4,7 @@ Use this procedure for a **managed per-shard strict** deployment with compatible
 
 ## Install and verify
 
-Use Linux, Git with full v3 history, Go 1.24.x, protoc, protoc-gen-go v1.36.10 and protoc-gen-go-grpc v1.4.0. Keep each installation under a new path and retain previous binaries. From an approved clean checkout run the following commands.
+Use Linux, Git with full v3 history, Go 1.26.12 or later, protoc, protoc-gen-go v1.36.10 and protoc-gen-go-grpc v1.4.0. Keep each installation under a new path and retain previous binaries. From an approved clean checkout run the following commands.
 
 ```sh
 export GOWORK=off
