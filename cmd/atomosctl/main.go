@@ -28,6 +28,7 @@ commands:
   edit     <addr> <element> <atom|-> <revision> <json-file|->
   cluster <nodes>   topology, shard directory, moves, audit and wait paths
   preview <nodes> <target> <shard> preview|cancel
+  wait-move <nodes> <target> <shard> <operation-id> [timeout]
   apply   <nodes> <target> <shard> preview|cancel <revision>
   <nodes> is a comma-separated list of trusted origins or @registry.json.
   Set ATOMOS_ADMIN_TOKEN separately to approve a move or cancellation.
@@ -48,7 +49,7 @@ func main() {
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
-		case "cluster", "preview", "apply", "list", "watch", "snapshot", "ui", "inspect", "edit":
+		case "cluster", "preview", "apply", "wait-move", "list", "watch", "snapshot", "ui", "inspect", "edit":
 			return managerCLI(args, stdout, stderr)
 		}
 	}

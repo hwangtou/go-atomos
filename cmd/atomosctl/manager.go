@@ -162,6 +162,8 @@ func managerCLI(args []string, stdout, stderr io.Writer) int {
 		return fatal(stderr, err.Error())
 	}
 	switch args[0] {
+	case "wait-move":
+		return f.waitMove(args, stdout, stderr)
 	case "cluster", "preview", "apply":
 		return f.clusterCLI(args, stdout, stderr)
 	case "ui":
