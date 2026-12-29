@@ -94,7 +94,7 @@ rc-check:
 .PHONY: test-resilience test-hosts test-endurance test-published package-release
 
 test-resilience:
-	sh scripts/test-resilience.sh
+	sh scripts/with-etcdutl.sh sh scripts/test-resilience.sh
 
 test-hosts:
 	bash scripts/test-hosts.sh
@@ -117,4 +117,19 @@ test-endurance-recorded:
 
 .PHONY: test-postgres
 test-postgres:
-	ATOMOS_POSTGRES_FIXTURE=1 go test -tags 'integration release rc2' -race -count=1 -timeout=3m -run '^TestRC3Postgres$$' -v .
+	ATOMOS_POSTGRES_FIXTURE=1 sh scripts/with-etcdutl.sh go test -tags 'integration release rc2' -race -count=1 -timeout=3m -run '^TestRC3Postgres$$' -v .
+
+.PHONY: test-sustained
+test-sustained:
+	go test -tags 'integration release rc3' -count=1 -timeout=10m -run '^TestRC3Sustained$$' -v .
+
+.PHONY: test-security
+test-security:
+	sh scripts/test-security.sh
+
+.PHONY: prepare-physical-hosts test-physical-hosts
+prepare-physical-hosts:
+	bash scripts/test-physical-hosts.sh --prepare
+
+test-physical-hosts:
+	bash scripts/test-physical-hosts.sh --run

@@ -33,7 +33,7 @@ func rcNode(t *testing.T, c rcConfig) *CosmosProcess {
 	return rcNodeAt(t, c, "127.0.0.1")
 }
 
-func rcNodeAt(t *testing.T, c rcConfig, ip string) *CosmosProcess {
+func rcNodeAt(t *testing.T, c rcConfig, ip string, options ...func(*CosmosRunnable)) *CosmosProcess {
 	t.Helper()
 	p, e := newCosmosProcess(rcCosmos, c.Node, &reproLogger{})
 	if e != nil {
@@ -80,6 +80,9 @@ func rcNodeAt(t *testing.T, c rcConfig, ip string) *CosmosProcess {
 			return nil, fmt.Errorf("unknown ledger command %q", op)
 		}
 		return &ForTestGreetingO{Nested: &ForTestData{Name: value}}, nil
+	}
+	for _, option := range options {
+		option(r)
 	}
 	if err := p.Start(r); err != nil {
 		t.Fatal(err)

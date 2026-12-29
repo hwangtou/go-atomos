@@ -161,3 +161,36 @@ jobs:
           else
             make test-published
           fi
+
+  rc3:
+    name: RC3 recovery, load smoke and security
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+      - name: Check the endurance verifier
+        run: python3 -B scripts/test_endurance.py
+      - name: Exercise credential rotation and check Go advisories
+        run: make test-security
+      - name: Rehearse PostgreSQL restore on a private socket
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql postgresql-client
+          export PATH="$(pg_config --bindir):$PATH"
+          make test-postgres
+      - name: Audit the pinned worker dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/pip" install pip-audit==2.10.1
+          "$RUNNER_TEMP/audit/bin/pip-audit" --disable-pip --no-deps -r worker/python/requirements.txt
+          cargo install --locked --debug cargo-audit --version 0.22.1
+          cargo audit -f worker/rust/Cargo.lock
+      - name: Check the two-host packages
+        run: make prepare-physical-hosts
+      - name: Smoke test concurrent authenticated callers
+        run: go test -short -race -tags 'integration release rc3' -count=1 -timeout=3m -run '^TestRC3Sustained$' .
