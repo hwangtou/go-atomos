@@ -3,8 +3,18 @@ package monitor
 
 import "encoding/json"
 
+// Readiness reports process and cluster admission status. Revision is a
+// decimal string to preserve all 64 bits in browsers.
+type Readiness struct {
+	Live, Serving, Placement bool
+	Reasons                  []string
+	WatchRevision            string
+	WatchAgeMS               int64
+}
+
 // Node is a point-in-time runtime inventory.
 type Node struct {
+	Readiness                    Readiness
 	Cosmos, Node, Startup, State string
 	Peers                        []string
 	Healthy                      bool

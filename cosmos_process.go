@@ -1021,7 +1021,7 @@ func (p *CosmosProcess) IsRunning() bool {
 // IsHealthy reports whether the process is running and its cluster registration
 // and watch are healthy. Standalone processes have no etcd health dependency.
 func (p *CosmosProcess) IsHealthy() bool {
-	return p.IsRunning() && p.EtcdClusterHealthy()
+	return p.Readiness().Serving
 }
 
 // recoveryMiddleware returns a gRPC unary interceptor that recovers panics in

@@ -138,6 +138,9 @@ function render() {
       "Node",
       "Cosmos",
       "State",
+      "Live / Serve / Place",
+      "Reasons",
+      "Watch revision / age",
       "Uptime",
       "Goroutines",
       "Heap",
@@ -164,17 +167,21 @@ function render() {
             "h " +
             (Math.floor(seconds / 60) % 60) +
             "m";
+      const ready = n?.Readiness;
       const cells = n
         ? [
             n.Node,
             n.Cosmos,
             n.Healthy ? n.State : "Unhealthy",
+            ready ? [ready.Live, ready.Serving, ready.Placement].map(v => v ? "Yes" : "No").join(" / ") : "—",
+            ready?.Reasons?.join(", ") || "—",
+            ready?.WatchRevision ? ready.WatchRevision + " / " + ready.WatchAgeMS + "ms" : "—",
             uptime,
             n.Goroutines,
             (n.HeapBytes / 1048576).toFixed(1) + " MiB",
             Address,
           ]
-        : ["—", "—", failure, "—", "—", "—", Address];
+        : ["—", "—", failure, "—", "—", "—", "—", "—", "—", Address];
       if (matches(cells)) rows.push({ cells, n, i });
     });
   }

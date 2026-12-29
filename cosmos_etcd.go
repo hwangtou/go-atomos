@@ -351,7 +351,7 @@ func (p *CosmosProcess) trySettingClusterToCurrentAndKeepalive() *Error {
 		return err.AddStack(nil)
 	}
 	runtime := p.etcdRuntime()
-	p.lifecycle.publishLease(lease.ID, true)
+	p.lifecycle.renewLease(lease.ID, lease.TTL)
 	exitCh := make(chan struct{})
 	p.cluster.etcdExitCh = exitCh
 
@@ -389,7 +389,6 @@ func (p *CosmosProcess) trySettingClusterToCurrentAndKeepalive() *Error {
 			}
 			publishedSeq = info.seq
 			runtime.registrationHealthy.Store(true)
-			p.lifecycle.publishLease(lease.ID, true)
 			stopRetry()
 		}
 		defer func() {
@@ -415,7 +414,7 @@ func (p *CosmosProcess) trySettingClusterToCurrentAndKeepalive() *Error {
 		for {
 			select {
 			case keepAlive, more := <-keepAliveCh:
-				if !more || keepAlive == nil {
+				if !more || keepAlive == nil || keepAlive.ID != lease.ID || keepAlive.TTL <= 0 {
 					runtime.registrationHealthy.Store(false)
 					p.lifecycle.publishLease(0, false)
 					p.local.coreLog().coreError("etcd: keepalive stream closed; re-registering.")
@@ -427,7 +426,7 @@ func (p *CosmosProcess) trySettingClusterToCurrentAndKeepalive() *Error {
 					}
 					publishedSeq = info.seq
 					runtime.registrationHealthy.Store(true)
-					p.lifecycle.publishLease(lease.ID, true)
+					p.lifecycle.renewLease(lease.ID, lease.TTL)
 					select {
 					case runtime.resyncWatch <- struct{}{}:
 					default:
@@ -435,6 +434,9 @@ func (p *CosmosProcess) trySettingClusterToCurrentAndKeepalive() *Error {
 					continue
 				}
 				runtime.registrationHealthy.Store(info.seq == publishedSeq)
+				if info.seq == publishedSeq {
+					p.lifecycle.renewLease(lease.ID, keepAlive.TTL)
+				}
 				if !p.muteKeepaliveLog {
 					p.local.coreLog().coreInfo("etcd: Watcher keepalive.")
 				}

@@ -30,8 +30,8 @@ type lifecycleOperationLock struct {
 type lifecycleManager struct {
 	process       *CosmosProcess
 	cli           EtcdClient
-	leaseID       atomic.Int64
-	healthy       atomic.Bool
+	lease         atomic.Pointer[lifecycleLease]
+	progress      atomic.Pointer[ownerProgress]
 	watchHealthy  atomic.Bool
 	ownerMu       sync.RWMutex
 	owners        map[string]lifecycleOwnerSnapshot
@@ -102,19 +102,45 @@ func newProcessStartupID() uint64 {
 	return id
 }
 
+type lifecycleLease struct {
+	id    clientv3.LeaseID
+	until time.Time
+}
+
 func (m *lifecycleManager) publishLease(id clientv3.LeaseID, healthy bool) {
 	if m == nil {
 		return
 	}
-	m.leaseID.Store(int64(id))
-	m.healthy.Store(healthy && id != 0)
+	if !healthy || id == 0 {
+		m.lease.Store(nil)
+		return
+	}
+	m.renewLease(id, etcdKeepaliveTime)
+}
+
+// Keep a safety margin of one renewal interval. A silent stream must expire
+// locally even if no disconnect is ever delivered to the keepalive loop.
+func (m *lifecycleManager) renewLease(id clientv3.LeaseID, ttl int64) {
+	if m == nil {
+		return
+	}
+	if ttl <= 0 || id == 0 {
+		m.lease.Store(nil)
+		return
+	}
+	until := m.process.getClock().Now().Add(time.Duration(ttl) * time.Second * 2 / 3)
+	m.lease.Store(&lifecycleLease{id, until})
 }
 
 func (m *lifecycleManager) currentLease() (clientv3.LeaseID, bool) {
 	if m == nil {
 		return 0, false
 	}
-	return clientv3.LeaseID(m.leaseID.Load()), m.healthy.Load()
+	lease := m.lease.Load()
+	if lease == nil {
+		return 0, false
+	}
+	return lease.id, m.process.getClock().Now().Before(lease.until)
 }
 
 func (m *lifecycleManager) startJanitor() {
@@ -140,7 +166,7 @@ func (m *lifecycleManager) close() {
 	if m == nil {
 		return
 	}
-	m.healthy.Store(false)
+	m.lease.Store(nil)
 	m.watchHealthy.Store(false)
 	m.closeOnce.Do(func() {
 		close(m.stop)
@@ -288,7 +314,7 @@ func (m *lifecycleManager) authorize(id *IDInfo) *Error {
 	if !healthy {
 		return NewErrorf(ErrCodeOwnershipLost, "lifecycle: process lease is unhealthy for %s", id.Info())
 	}
-	if !m.watchHealthy.Load() {
+	if !m.watchReady() {
 		return NewErrorf(ErrCodeOwnershipNotReady, "lifecycle: owner snapshot is not synchronized for %s", id.Info())
 	}
 	owner := m.cachedOwner(id.Element, id.Atom)

@@ -213,7 +213,7 @@ func TestLifecycleAuthorizeReadinessStateAndOwnership(t *testing.T) {
 	if err := manager.authorize(id); CodeOf(err) != ErrCodeOwnershipNotReady {
 		t.Fatalf("unsynchronized watch error = %v, want OwnershipNotReady", err)
 	}
-	manager.watchHealthy.Store(true)
+	manager.confirmOwnerProgress(1, process.getClock().Now())
 	if err := manager.authorize(id); CodeOf(err) != ErrCodeStaleFence {
 		t.Fatalf("missing owner error = %v, want StaleFence", err)
 	}

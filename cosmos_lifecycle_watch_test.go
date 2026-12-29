@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/hwangtou/go-atomos/internal/memoryetcd"
 	"github.com/hwangtou/go-atomos/internal/testclock"
@@ -64,5 +65,31 @@ func TestLifecycleOwnerSnapshotRejectsCorruptedRecords(t *testing.T) {
 				t.Fatalf("snapshot error = %v, want StorageDataCorrupted", err)
 			}
 		})
+	}
+}
+
+func TestLeaseAndWatchExpireWithoutDisconnect(t *testing.T) {
+	clock := testclock.NewVirtualClock()
+	m := newLifecycleManager(&CosmosProcess{clock: clock})
+	m.publishLease(11, true)
+	m.confirmOwnerProgress(12, clock.Now())
+	if _, ok := m.currentLease(); !ok || !m.watchReady() {
+		t.Fatal("fresh lease or snapshot rejected")
+	}
+	clock.Advance(ownerProgressLimit)
+	if m.watchReady() {
+		t.Fatal("silent watch still healthy")
+	}
+	clock.Advance(10 * time.Second)
+	if _, ok := m.currentLease(); ok {
+		t.Fatal("silent keepalive still healthy before TTL")
+	}
+	m.renewLease(11, 2)
+	if _, ok := m.currentLease(); !ok {
+		t.Fatal("positive renewal was ignored")
+	}
+	clock.Advance(2 * time.Second)
+	if _, ok := m.currentLease(); ok {
+		t.Fatal("short lease outlived its TTL")
 	}
 }

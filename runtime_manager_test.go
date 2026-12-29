@@ -80,6 +80,13 @@ func TestRuntimeManager(t *testing.T) {
 	if err := json.Unmarshal(call("GET", "/runtime", "reader", "", "", "", 200), &n); err != nil || n.Node != "edge" || len(n.Actors) != 2 {
 		t.Fatalf("snapshot: %v %+v", err, n)
 	}
+	for _, path := range []string{"/livez", "/readyz", "/placementz"} {
+		call("GET", path, "wrong", "", "", "", 401)
+		var ready ClusterReadiness
+		if e := json.Unmarshal(call("GET", path, "reader", "", "", "", 200), &ready); e != nil || !ready.Live || !ready.Serving || !ready.Placement || !n.Readiness.Placement {
+			t.Fatalf("%s: %+v %v", path, ready, e)
+		}
+	}
 	for _, route := range []string{"waits", "deadlocks", "slow-handlers"} {
 		call("GET", "/debug/atomos/"+route, "reader", "", "", "", 200)
 	}

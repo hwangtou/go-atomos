@@ -2,6 +2,7 @@ package atomos
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 
@@ -102,7 +103,6 @@ func (m *lifecycleManager) syncOwnerSnapshot(ctx context.Context) (int64, *Error
 	}
 	m.shards = shards
 	m.shardMu.Unlock()
-	m.watchHealthy.Store(true)
 	return revision, nil
 }
 
@@ -111,22 +111,61 @@ func (m *lifecycleManager) startWatch() *Error {
 		return nil
 	}
 	m.cli = m.process.cluster.etcdClient
+	started := m.process.getClock().Now()
 	revision, err := m.syncOwnerSnapshot(context.Background())
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	m.confirmOwnerProgress(revision, started)
 	m.watchCancel = cancel
 	m.watchDone = make(chan struct{})
 	go m.watchOwners(ctx, revision+1)
 	return nil
 }
 
-func (m *lifecycleManager) probeOwnerWatch(ctx context.Context) bool {
-	ctx, cancel := context.WithTimeout(ctx, etcdOpTimeout)
+const ownerProgressLimit = 4 * time.Second
+
+type ownerProgress struct {
+	revision int64
+	at       time.Time
+}
+
+func (m *lifecycleManager) confirmOwnerProgress(revision int64, at time.Time) {
+	m.progress.Store(&ownerProgress{revision, at})
+	m.watchHealthy.Store(true)
+}
+
+func (m *lifecycleManager) watchReady() bool {
+	progress := m.progress.Load()
+	return m.watchHealthy.Load() && progress != nil && m.process.getClock().Now().Sub(progress.at) < ownerProgressLimit
+}
+
+// The read sets a lower bound only. The same watch stream must then
+// deliver that revision before we extend admission past the previous bound.
+func (m *lifecycleManager) probeOwnerWatch(ctx context.Context, startRevision int64) (int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, min(etcdOpTimeout, lifecycleWatchProbe))
 	defer cancel()
-	_, err := m.cli.Get(ctx, m.ownerPrefix(), clientv3.WithPrefix(), clientv3.WithLimit(1))
-	return err == nil
+	rsp, err := m.cli.Get(ctx, m.ownerPrefix(), clientv3.WithPrefix(), clientv3.WithLimit(1))
+	if err != nil {
+		return 0, err
+	}
+	if client, ok := m.cli.(interface{ RequestProgress(context.Context) error }); ok && rsp.Header.Revision >= startRevision {
+		return rsp.Header.Revision, client.RequestProgress(ctx)
+	}
+	// etcd cannot report progress for a watch starting in the future.
+	// On a quiet reconnect or a custom backend use a leased marker
+	// within this prefix. It can never be mistaken for an ownership record.
+	lease, ok := m.currentLease()
+	if !ok {
+		return 0, ErrOwnershipLost
+	}
+	key := m.ownerPrefix() + "progress/" + strconv.FormatUint(m.process.startupID, 16)
+	put, err := m.cli.Put(ctx, key, "", lease)
+	if err != nil {
+		return 0, err
+	}
+	return put.Header.Revision, nil
 }
 
 func (m *lifecycleManager) watchOwners(ctx context.Context, revision int64) {
@@ -148,8 +187,10 @@ func (m *lifecycleManager) watchOwners(ctx context.Context, revision int64) {
 			revision = updated + 1
 		}
 		watchCtx, cancelWatch := context.WithCancel(ctx)
-		watchCh := m.cli.Watch(clientv3.WithRequireLeader(watchCtx), m.ownerPrefix(), clientv3.WithPrefix(), clientv3.WithRev(revision))
+		watchCtx = clientv3.WithRequireLeader(watchCtx)
+		watchCh := m.cli.Watch(watchCtx, m.ownerPrefix(), clientv3.WithPrefix(), clientv3.WithRev(revision))
 		probe := m.process.getClock().NewTicker(lifecycleWatchProbe)
+		var pending ownerProgress
 		reconnect := false
 		for !reconnect {
 			select {
@@ -158,10 +199,18 @@ func (m *lifecycleManager) watchOwners(ctx context.Context, revision int64) {
 				cancelWatch()
 				return
 			case <-probe.C():
-				if !m.probeOwnerWatch(ctx) {
-					m.watchHealthy.Store(false)
-					reconnect = true
+				now := m.process.getClock().Now()
+				if pending.revision == 0 {
+					target, err := m.probeOwnerWatch(watchCtx, revision)
+					if err == nil {
+						pending = ownerProgress{target, now}
+						continue
+					}
+				} else if now.Sub(pending.at) < ownerProgressLimit {
+					continue
 				}
+				m.watchHealthy.Store(false)
+				reconnect = true
 			case rsp, ok := <-watchCh:
 				if !ok || rsp.Err() != nil || rsp.CompactRevision > 0 {
 					m.watchHealthy.Store(false)
@@ -205,7 +254,18 @@ func (m *lifecycleManager) watchOwners(ctx context.Context, revision int64) {
 						}
 					}
 				}
-				revision = rsp.Header.Revision
+				// An event header may be ahead of its batch during replay.
+				// Only an explicit progress response covers the full header.
+				var applied int64
+				if rsp.IsProgressNotify() {
+					applied = rsp.Header.Revision
+				} else if len(rsp.Events) > 0 {
+					applied = rsp.Events[len(rsp.Events)-1].Kv.ModRevision
+				}
+				if !reconnect && pending.revision > 0 && applied >= pending.revision {
+					m.confirmOwnerProgress(applied, pending.at)
+					pending = ownerProgress{}
+				}
 			}
 		}
 		probe.Stop()

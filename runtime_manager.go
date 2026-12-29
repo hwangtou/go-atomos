@@ -80,7 +80,8 @@ func (ds *debugServer) runtimeSnapshot() monitor.Node {
 	id := p.local.GetIDInfo()
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
-	n := monitor.Node{Cosmos: id.Cosmos, Node: id.Node, Startup: fmt.Sprintf("%x", p.startupID), State: ds.processStateSnapshot().String(), Healthy: p.IsHealthy(), UptimeSec: int64(time.Since(ds.started).Seconds()), Goroutines: runtime.NumGoroutine(), HeapBytes: m.HeapAlloc, Cycles: p.history.cycles.Load(), Timeouts: p.history.timeouts.Load()}
+	ready := p.Readiness()
+	n := monitor.Node{Readiness: ready, Cosmos: id.Cosmos, Node: id.Node, Startup: fmt.Sprintf("%x", p.startupID), State: ds.processStateSnapshot().String(), Healthy: ready.Serving, UptimeSec: int64(time.Since(ds.started).Seconds()), Goroutines: runtime.NumGoroutine(), HeapBytes: m.HeapAlloc, Cycles: p.history.cycles.Load(), Timeouts: p.history.timeouts.Load()}
 	p.cluster.remoteMutex.RLock()
 	for peer := range p.cluster.remoteCosmos {
 		if peer != id.Node {

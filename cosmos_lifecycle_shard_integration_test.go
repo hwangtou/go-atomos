@@ -208,6 +208,9 @@ func TestShardLifecycleIntegrationOwnershipRebalanceAndDrain(t *testing.T) {
 	if err := other.Drain(5 * time.Second); err != nil {
 		t.Fatal(err)
 	}
+	if r := other.Readiness(); !r.Live || !r.Serving || r.Placement || len(r.Reasons) != 1 || r.Reasons[0] != "draining" {
+		t.Fatalf("drain readiness: %+v", r)
+	}
 	if _, _, err := other.local.CosmosSpawnAtom(other.local, ForTestAtomosName, "drain_claim", &ForTestSpawnArg{}); !errors.Is(err, ErrCosmosNodeDraining) {
 		t.Fatalf("new shard claim during Drain = %v", err)
 	}

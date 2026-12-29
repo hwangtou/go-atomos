@@ -127,6 +127,9 @@ func (m *lifecycleManager) recoverSpawnClaim(operationID, fingerprint string, ki
 }
 
 func (m *lifecycleManager) claimSpawn(ctx context.Context, operationID, fingerprint string, kind AtomOperationKind, element, atom string, previous *IDInfo, takeover bool) (*lifecycleSpawnClaim, *Error) {
+	if !m.watchReady() {
+		return nil, NewError(ErrCodeOwnershipNotReady, "lifecycle: owner watch has not caught up")
+	}
 	if result, exists, err := m.existingOperation(operationID, fingerprint, kind); err != nil {
 		return nil, err
 	} else if exists {

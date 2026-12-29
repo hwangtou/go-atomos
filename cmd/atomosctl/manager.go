@@ -201,6 +201,8 @@ func managerCLI(args []string, stdout, stderr io.Writer) int {
 					}
 					n := r.Runtime
 					fmt.Fprintf(w, "%q\t-\t-\t%s\t%d actors\t%d waits\t%d cycles\t%d timeouts\n", n.Node, n.State, len(n.Actors), len(n.Waits), n.Cycles, n.Timeouts)
+					r := n.Readiness
+					fmt.Fprintf(w, "  live=%t serving=%t placement=%t reasons=%q watch=%q age=%dms\n", r.Live, r.Serving, r.Placement, r.Reasons, r.WatchRevision, r.WatchAgeMS)
 					for _, a := range n.Actors {
 						fmt.Fprintf(w, "%q\t%q\t%q\t%s\t%d\t%d\t%q\t%d\n", n.Node, a.Element, a.Atom, a.State, a.Queue, a.Pending, a.Handling, a.BusyMS)
 					}

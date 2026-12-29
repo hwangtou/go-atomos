@@ -12,7 +12,7 @@ package atomos
 //   - /elements      human-readable inventory: elements, live atoms, mailbox
 //     depths, idle times, and the current sync-call wait graph
 //   - /metrics       Prometheus text-format gauges (no client library needed)
-//   - /healthz       liveness mirroring CosmosProcess.IsHealthy
+//   - /healthz       serving health mirroring CosmosProcess.IsHealthy
 //   - /debug/pprof/* stock net/http/pprof handlers
 //
 // The server is auxiliary: an unsafe configuration or listen failure is logged
@@ -105,6 +105,9 @@ func startDebugServer(p *CosmosProcess, addr string) *debugServer {
 	mux.HandleFunc("/schema", ds.handleSchema)
 	mux.HandleFunc("/metrics", ds.handleMetrics)
 	mux.HandleFunc("/healthz", ds.handleHealthz)
+	for _, path := range []string{"/livez", "/readyz", "/placementz"} {
+		mux.HandleFunc("GET "+path, ds.handleReadiness)
+	}
 	mux.HandleFunc("/debug/pprof/", pprof.Index)
 	mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
 	mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
@@ -265,9 +268,26 @@ func (ds *debugServer) handleIndex(w http.ResponseWriter, r *http.Request) {
 <li><a href="/elements">/elements</a> — element &amp; atom inventory, wait graph</li>
 <li><a href="/schema">/schema</a> — element message schema (JSON)</li>
 <li><a href="/metrics">/metrics</a> — Prometheus text format</li>
-<li><a href="/healthz">/healthz</a> — liveness</li>
+<li><a href="/healthz">/healthz</a> — serving health</li>
+<li><a href="/livez">Liveness</a> · <a href="/readyz">Readiness</a> · <a href="/placementz">Placement</a></li>
 <li><a href="/debug/pprof/">/debug/pprof/</a> — CPU / heap / goroutine profiles</li>
 </ul></body></html>`))
+}
+
+func (ds *debugServer) handleReadiness(w http.ResponseWriter, r *http.Request) {
+	ready := ds.process.Readiness()
+	ok := ready.Serving
+	switch r.URL.Path {
+	case "/livez":
+		ok = ready.Live
+	case "/placementz":
+		ok = ready.Placement
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}
+	_ = json.NewEncoder(w).Encode(ready)
 }
 
 func (ds *debugServer) handleHealthz(w http.ResponseWriter, _ *http.Request) {
