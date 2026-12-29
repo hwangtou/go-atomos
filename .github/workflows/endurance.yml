@@ -1,0 +1,37 @@
+name: Endurance
+on:
+  workflow_dispatch:
+  push:
+    branches: [v3]
+    paths:
+      - '**/*.go'
+      - go.mod
+      - go.sum
+      - scripts/endurance.py
+permissions:
+  contents: read
+
+jobs:
+  endurance:
+    if: github.ref == 'refs/heads/v3' && (github.event_name == 'workflow_dispatch' || vars.ATOMOS_ENDURANCE == 'enabled')
+    runs-on: [self-hosted, linux, x64, atomos-endurance]
+    timeout-minutes: 1560
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+      - name: Check evidence reader
+        run: python3 -B scripts/test_endurance.py
+      - name: Exercise one build for 24 hours
+        timeout-minutes: 1530
+        run: make test-endurance-recorded ENDURANCE_DIR="$RUNNER_TEMP/endurance-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: endurance-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/endurance-${{ github.run_id }}-${{ github.run_attempt }}/
+          retention-days: 60
+          if-no-files-found: error

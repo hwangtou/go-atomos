@@ -103,9 +103,14 @@ test-hosts:
 test-endurance:
 	go test -tags 'integration release rc2' -count=1 -run '^TestRC2Endurance$$' -timeout=25h -v .
 
-PUBLISHED_REVISION ?= cf5b3914df333eb4947b91d7582611419ff619a4
+PUBLISHED_REVISION ?= bc8ddabc662b7a1273d39c403227e9f52d8138ea
 test-published:
 	sh scripts/test-v3-client.sh "$(PUBLISHED_REVISION)"
 
 package-release:
 	bash scripts/package-release.sh
+
+.PHONY: test-endurance-recorded
+test-endurance-recorded:
+	python3 -B scripts/test_endurance.py
+	python3 -B scripts/endurance.py "$(ENDURANCE_DIR)"
