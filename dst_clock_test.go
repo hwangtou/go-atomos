@@ -252,3 +252,20 @@ func TestDST_CompletedMessagesDisarmTimeoutTracer(t *testing.T) {
 		t.Fatal("late timeout after completion")
 	}
 }
+
+func TestDST_ExplicitCallUsesInjectedWaitTimer(t *testing.T) {
+	f := newDSTFixture()
+	p, element, _ := f.run(t)
+	result := make(chan error, 1)
+	go func() {
+		_, err := element.SyncMessagingByName(p.Self(), "Block", &atomos.Config{},
+			atomos.WithCallContext(t.Context()), atomos.ArgBaseAtomosTimeout(time.Minute))
+		result <- err
+	}()
+	<-f.entered
+	waitDST(t, func() bool { return f.clock.PendingTimers() == 1 }, "explicit wait did not arm the virtual timer")
+	f.clock.Advance(time.Minute)
+	if err := receiveDSTError(t, result); !errors.Is(err, atomos.ErrAtomosPushTimeoutHandling) {
+		t.Fatalf("explicit virtual timeout: %v", err)
+	}
+}

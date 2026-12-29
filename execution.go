@@ -115,7 +115,12 @@ func (h *baseAtomosHelper) prepareCall(p *CosmosProcess, from ID, syncCall bool)
 	h.request.Caller = from.GetIDInfo()
 	cancel := func() {}
 	if syncCall {
-		h.ctx, cancel = context.WithTimeout(h.ctx, p.syncCallTimeout(h.timeout))
+		// CallAtom already owns a bounded context spanning resolution and
+		// dispatch. Reuse it unless the receiving process is stricter.
+		budget := p.syncCallTimeout(h.timeout)
+		if deadline, ok := h.ctx.Deadline(); !h.pinned || !ok || time.Until(deadline) > budget {
+			h.ctx, cancel = context.WithTimeout(h.ctx, budget)
+		}
 		if deadline, ok := h.ctx.Deadline(); ok {
 			h.timeout = time.Until(deadline)
 		}

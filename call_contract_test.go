@@ -465,3 +465,52 @@ func TestCancelDuringRemoteResolution(t *testing.T) {
 		t.Fatal("message submitted after canceled resolution")
 	}
 }
+
+func TestReferenceDeadlineDuringHandlingAndQueueing(t *testing.T) {
+	p, _, node, _ := callFixture(t, false)
+	callSpawn(t, p, "blocked")
+	pin, err := NewForTestAtomosRef(node, "blocked").Pin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pin.Close()
+	events := make(chan *DeadlockEvent, 4)
+	p.local.runnable.deadlockHook = func(e *DeadlockEvent) { events <- e }
+	started, release := make(chan struct{}), make(chan struct{})
+	unblock := sync.OnceFunc(func() { close(release) })
+	defer unblock()
+	var calls atomic.Int32
+	callHandler(p, func(_ ID, _ Atomos, _ proto.Message) (proto.Message, error) {
+		if calls.Add(1) == 1 {
+			close(started)
+			<-release
+		}
+		return &ForTestGreetingO{}, nil
+	})
+	result := make(chan error, 1)
+	go func() {
+		_, err := pin.Greeting(t.Context(), p.local, &ForTestGreetingI{}, ArgBaseAtomosTimeout(500*time.Millisecond))
+		result <- err
+	}()
+	callResult(t, started)
+	// The caller's earlier deadline must win over the option. This request
+	// must be unlinked from the mailbox before the blocked turn can finish.
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if _, err = pin.Greeting(ctx, p.local, &ForTestGreetingI{}, ArgBaseAtomosTimeout(time.Second)); !errors.Is(err, ErrAtomosPushTimeoutReject) {
+		t.Fatalf("queued call: %v", err)
+	}
+	if e := callResult(t, events); e.Kind != DeadlockEventTimeoutReject || !errors.Is(e.Err, ErrAtomosPushTimeoutReject) {
+		t.Fatalf("queued timeout event: %+v", e)
+	}
+	if err = callResult(t, result); !errors.Is(err, ErrAtomosPushTimeoutHandling) {
+		t.Fatalf("running call: %v", err)
+	}
+	if e := callResult(t, events); e.Kind != DeadlockEventTimeoutHandling || !errors.Is(e.Err, ErrAtomosPushTimeoutHandling) {
+		t.Fatalf("handling timeout event: %+v", e)
+	}
+	unblock()
+	if _, err = pin.Greeting(t.Context(), p.local, &ForTestGreetingI{}); err != nil || calls.Load() != 2 || len(events) != 0 {
+		t.Fatalf("follow-up call: %v, invocations=%d extra events=%d", err, calls.Load(), len(events))
+	}
+}

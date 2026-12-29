@@ -322,11 +322,19 @@ func (m *baseAtomosMail) waitReply(a *BaseAtomos, helper *baseAtomosHelper) (res
 	if waitCh == nil {
 		return nil, NewErrorf(ErrCodeFrameworkInternalError, "Atomos Message wait invalid.").AddStack(nil)
 	}
-	timer := a.process.getClock().NewTimer(timeout)
-	defer timer.Stop()
 	var done <-chan struct{}
 	if m.ctx != nil {
 		done = m.ctx.Done()
+	}
+	// prepareCall has already armed a deadline for explicit sync calls.
+	// Legacy and control mails still need their own timer, as do injected
+	// clocks whose time can advance independently of a Go context.
+	var expired <-chan time.Time
+	clock := a.process.getClock()
+	if _, realTime := clock.(systemClock); !realTime || m.mailType != BaseAtomosMailSync || done == nil {
+		timer := clock.NewTimer(timeout)
+		defer timer.Stop()
+		expired = timer.C()
 	}
 	var reply *mailReply
 	var probe <-chan time.Time
@@ -372,26 +380,9 @@ func (m *baseAtomosMail) waitReply(a *BaseAtomos, helper *baseAtomosHelper) (res
 			return nil, a.process.crossCycle(m.from.GetIDInfo(), a.id, m.name, path)
 		case reply = <-waitCh:
 		case <-done:
-			removed := a.mailbox.removeOwnedMail(m)
-			if removed {
-				releaseMail(m.mail)
-			}
-			return nil, contextFailure(m.ctx, !removed)
-		case <-timer.C():
-			if a.mailbox.removeOwnedMail(m) {
-				releaseMail(m.mail)
-				err := NewErrorf(ErrCodeAtomosPushTimeoutReject, "Atomos: Message is timeout and rejected. id=(%s),name=(%s),timeout=(%v)", a.id.Info(), m.name, timeout).AddStack(nil)
-				a.process.onDeadlockEvent(&DeadlockEvent{
-					Kind: DeadlockEventTimeoutReject, Target: a.id.Info(), Name: m.name, Err: errOrNil(err),
-				})
-				return nil, err
-			} else {
-				err := NewErrorf(ErrCodeAtomosPushTimeoutHandling, "Atomos: Message is handling timeout. id=(%s),name=(%s),timeout=(%v),current=(%s)", a.id.Info(), m.name, timeout, a.currentHandlingMessage()).AddStack(nil)
-				a.process.onDeadlockEvent(&DeadlockEvent{
-					Kind: DeadlockEventTimeoutHandling, Target: a.id.Info(), Name: m.name, Err: errOrNil(err),
-				})
-				return nil, err
-			}
+			return nil, m.abandonWait(a, timeout, m.ctx)
+		case <-expired:
+			return nil, m.abandonWait(a, timeout, nil)
 		}
 		break
 	}
@@ -402,6 +393,32 @@ func (m *baseAtomosMail) waitReply(a *BaseAtomos, helper *baseAtomosHelper) (res
 	resp = reply.resp
 	err = reply.err
 	return resp, err
+}
+
+// Both deadline sources must make the same admission decision and report
+// exactly one timeout. An explicit cancellation is not a timeout.
+func (m *baseAtomosMail) abandonWait(a *BaseAtomos, timeout time.Duration, ctx context.Context) *Error {
+	removed := a.mailbox.removeOwnedMail(m)
+	if removed {
+		releaseMail(m.mail)
+	}
+	var failure *Error
+	if ctx != nil {
+		failure = contextFailure(ctx, !removed)
+		if ctx.Err() != context.DeadlineExceeded {
+			return failure
+		}
+	} else if removed {
+		failure = NewErrorf(ErrCodeAtomosPushTimeoutReject, "Atomos: Message is timeout and rejected. id=(%s),name=(%s),timeout=(%v)", a.id.Info(), m.name, timeout).AddStack(nil)
+	} else {
+		failure = NewErrorf(ErrCodeAtomosPushTimeoutHandling, "Atomos: Message is handling timeout. id=(%s),name=(%s),timeout=(%v),current=(%s)", a.id.Info(), m.name, timeout, a.currentHandlingMessage()).AddStack(nil)
+	}
+	kind := DeadlockEventTimeoutHandling
+	if removed {
+		kind = DeadlockEventTimeoutReject
+	}
+	a.process.onDeadlockEvent(&DeadlockEvent{Kind: kind, Target: a.id.Info(), Name: m.name, Err: errOrNil(failure)})
+	return failure
 }
 
 // TODO: Think about waitReplyID() is still waiting when cosmos runnable is exiting.

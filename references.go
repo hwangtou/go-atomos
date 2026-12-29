@@ -145,10 +145,24 @@ func (r AtomRef) target(ctx context.Context) (ID, func(), error) {
 	return handle.id, func() { _ = handle.Close() }, nil
 }
 func (p *PinnedAtom) target(context.Context) (ID, func(), error) {
-	if p == nil || p.closed.Load() || p.id == nil || !proto.Equal(p.identity, p.id.GetIDInfo()) {
+	if p == nil || p.closed.Load() || p.id == nil {
 		return nil, nil, ErrAtomInstanceMismatch
 	}
-	if local, ok := p.id.(*AtomLocal); ok && !local.atomos.isNotHalt() {
+	// Compare the runtime-owned identity in place. Public accessors must
+	// still clone it, but this check never exposes it to a caller.
+	var current *IDInfo
+	switch id := p.id.(type) {
+	case *AtomLocal:
+		if !id.atomos.isNotHalt() {
+			return nil, nil, ErrAtomInstanceMismatch
+		}
+		current = id.atomos.id
+	case *AtomRemote:
+		current = id.remote.info
+	default:
+		current = id.GetIDInfo()
+	}
+	if !proto.Equal(p.identity, current) {
 		return nil, nil, ErrAtomInstanceMismatch
 	}
 	return p.id, func() {}, nil
@@ -162,18 +176,23 @@ func beginReference(ctx context.Context, target AtomTarget, caller SelfID, async
 	if _, err := activeTurn(ctx, a); err != nil {
 		return nil, nil, nil, nil, err
 	}
-	kind := BaseAtomosMailSync
-	if async {
-		kind = BaseAtomosMailAsync
+	// Most typed calls have no options. Avoid allocating a second full
+	// dispatch helper just to read the default timeout.
+	timeout := a.process.syncCallTimeout(0)
+	if len(ext) != 0 {
+		kind := BaseAtomosMailSync
+		if async {
+			kind = BaseAtomosMailAsync
+		}
+		h := createBaseAtomosHelper(kind, ext)
+		if h.hasErrors() {
+			return nil, nil, nil, nil, h.getError()
+		}
+		if h.ctx != nil || h.retryableID != "" {
+			return nil, nil, nil, nil, NewError(ErrCodeAtomosInvalidArguments, "references require one context and a single dispatch")
+		}
+		timeout = a.process.syncCallTimeout(h.timeout)
 	}
-	h := createBaseAtomosHelper(kind, ext)
-	if h.hasErrors() {
-		return nil, nil, nil, nil, h.getError()
-	}
-	if h.ctx != nil || h.retryableID != "" {
-		return nil, nil, nil, nil, NewError(ErrCodeAtomosInvalidArguments, "references require one context and a single dispatch")
-	}
-	timeout := a.process.syncCallTimeout(h.timeout)
 	if async {
 		timeout = a.process.admission.limits.CallbackTimeout
 	}
