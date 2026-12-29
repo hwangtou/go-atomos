@@ -100,3 +100,36 @@ jobs:
             supervisor/go.sum
       - name: Windows root-module build gate (supervisor is Unix-only)
         run: make cross-build
+
+  beta:
+    name: Beta contracts and local workers
+    runs-on: ubuntu-latest
+    env:
+      ATOMOS_FAILURE_DIR: ${{ github.workspace }}/failure-seeds
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.24.x"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install protocol and worker toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes protobuf-compiler
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.10
+          python3 -m pip install -r worker/python/requirements.txt
+          rustup toolchain install 1.88.0 --profile minimal
+      - name: Compare contracts and generate an external Greeter
+        run: make beta-check
+      - name: Exercise Go, Python and Rust
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: make test-workers
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: beta-failure-seeds
+          path: failure-seeds
+          if-no-files-found: ignore

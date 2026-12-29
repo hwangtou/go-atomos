@@ -57,3 +57,22 @@ generate:
 .PHONY: test-client
 test-client:
 	sh scripts/test-v3-client.sh
+
+.PHONY: beta-check beta-update test-failures test-workers test-performance
+
+# Only beta-update may replace reviewed baselines. Keep the candidate under test
+# separate from the performance profile chosen before evaluation.
+beta-check: test-client
+	ATOMOS_UPDATE_CONTRACT=0 go test -tags beta . ./worker/... -count=1 -run '^Test(Beta|RuntimeManager|ClusterContract|SessionAndTurnScope|ReferenceBudget)'
+
+beta-update:
+	ATOMOS_UPDATE_CONTRACT=1 go test -tags beta . -count=1 -run '^TestBeta(API|Wire|Management|ContractDeterministic|Vectors)$$'
+
+test-failures:
+	go test -tags integration -race . -count=1 -timeout 300s -run '^Test(BetaSchedules|BetaTCPPartition|DST_.*Replay|TakeoverReplays|Managed|_etcdWatch_ServerRestart|_etcdKeepalive|EtcdInfoPublishRetries)'
+
+test-workers:
+	sh scripts/test-workers.sh
+
+test-performance:
+	go test -tags 'integration performance' . -count=1 -timeout 120s -run '^TestBetaPerformance$$' -v

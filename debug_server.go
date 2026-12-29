@@ -457,27 +457,29 @@ func (ds *debugServer) metricsText() string {
 	return b.String()
 }
 
+type messageSchema struct {
+	In  string `json:"in"`
+	Out string `json:"out"`
+}
+type elementSchema struct {
+	Name     string                   `json:"name"`
+	Version  uint64                   `json:"version"`
+	Atoms    int                      `json:"atoms"`
+	Active   int                      `json:"active"`
+	Messages map[string]messageSchema `json:"messages"`
+}
+type runtimeSchema struct {
+	Cosmos   string          `json:"cosmos"`
+	Node     string          `json:"node"`
+	Elements []elementSchema `json:"elements"`
+}
+
 // handleSchema serves the element message schema (Config.Messages) as JSON:
 // for every element, each message name with its in/out proto type URLs.
 // This is the machine-readable face of the framework — the foundation for
 // management CLIs and MCP-style tooling.
 func (ds *debugServer) handleSchema(w http.ResponseWriter, _ *http.Request) {
-	type messageSchema struct {
-		In  string `json:"in"`
-		Out string `json:"out"`
-	}
-	type elementSchema struct {
-		Name     string                   `json:"name"`
-		Version  uint64                   `json:"version"`
-		Atoms    int                      `json:"atoms"`
-		Active   int                      `json:"active"`
-		Messages map[string]messageSchema `json:"messages"`
-	}
-	out := struct {
-		Cosmos   string          `json:"cosmos"`
-		Node     string          `json:"node"`
-		Elements []elementSchema `json:"elements"`
-	}{Cosmos: ds.process.local.GetIDInfo().Cosmos, Node: ds.process.local.GetIDInfo().Node}
+	out := runtimeSchema{Cosmos: ds.process.local.GetIDInfo().Cosmos, Node: ds.process.local.GetIDInfo().Node}
 	elems, err := ds.process.local.getLocalAllElements()
 	if err == nil {
 		out.Elements = make([]elementSchema, 0, len(elems))

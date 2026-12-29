@@ -13,19 +13,22 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+type shardVector struct {
+	Element, Atom string
+	Count, Shard  uint32
+}
+type errorVector struct {
+	Code                           int64
+	Class, Outcome, Recovery, GRPC string
+}
+
 type betaVectors struct {
 	Identity    json.RawMessage
 	IdentityHex string
-	Shards      []struct {
-		Element, Atom string
-		Count, Shard  uint32
-	}
-	Errors map[string]struct {
-		Code                           int64
-		Class, Outcome, Recovery, GRPC string
-	}
-	Deadlines struct{ BeforeAdmission, AfterAdmission, CancelAfterAdmission int64 }
-	Callback  struct {
+	Shards      []shardVector
+	Errors      map[string]errorVector
+	Deadlines   struct{ BeforeAdmission, AfterAdmission, CancelAfterAdmission int64 }
+	Callback    struct {
 		TimeoutMillis int
 		Expired       int64
 		Completions   int
@@ -94,10 +97,7 @@ func TestBetaVectors(t *testing.T) {
 			if item[1] == id.Atom {
 				id.ShardId = shard
 			}
-			v.Shards = append(v.Shards, struct {
-				Element, Atom string
-				Count, Shard  uint32
-			}{item[0], item[1], n, shard})
+			v.Shards = append(v.Shards, shardVector{item[0], item[1], n, shard})
 		}
 	}
 	raw, err := proto.MarshalOptions{Deterministic: true}.Marshal(id)
@@ -109,10 +109,7 @@ func TestBetaVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v.Errors = make(map[string]struct {
-		Code                           int64
-		Class, Outcome, Recovery, GRPC string
-	})
+	v.Errors = make(map[string]errorVector)
 	for name, code := range errorCodeSnapshot {
 		if code == 0 {
 			continue
@@ -121,10 +118,7 @@ func TestBetaVectors(t *testing.T) {
 		if !ok {
 			t.Fatal(name)
 		}
-		v.Errors[name] = struct {
-			Code                           int64
-			Class, Outcome, Recovery, GRPC string
-		}{
+		v.Errors[name] = errorVector{
 			code, []string{"unspecified", "invalidRequest", "notFound", "alreadyExists", "failedPrecondition", "conflict", "timeout", "unavailable", "permissionDenied", "dataLoss", "internal", "canceled", "resourceExhausted", "unauthenticated", "unsupported"}[s.class],
 			[]string{"notApplicable", "notExecuted", "unknown"}[s.outcome], []string{"none", "backoff", "rebind", "queryOperation", "manual"}[s.recovery], s.grpc.String()}
 	}

@@ -1,0 +1,815 @@
+{
+  "$defs": {
+    "Actor": {
+      "additionalProperties": false,
+      "properties": {
+        "Atom": {
+          "type": "string"
+        },
+        "BusyMS": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "Edit": {
+          "type": "boolean"
+        },
+        "Element": {
+          "type": "string"
+        },
+        "Fence": {
+          "type": "string"
+        },
+        "Handling": {
+          "type": "string"
+        },
+        "IdleMS": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "Incarnation": {
+          "type": "string"
+        },
+        "Inspect": {
+          "type": "boolean"
+        },
+        "Instance": {
+          "type": "string"
+        },
+        "Pending": {
+          "format": "int",
+          "type": "integer"
+        },
+        "Queue": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Shard": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "State": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "Element",
+        "Atom",
+        "Instance",
+        "State",
+        "Handling",
+        "Incarnation",
+        "Fence",
+        "Shard",
+        "Queue",
+        "Pending",
+        "IdleMS",
+        "BusyMS",
+        "Inspect",
+        "Edit"
+      ],
+      "type": "object"
+    },
+    "Change": {
+      "additionalProperties": false,
+      "properties": {
+        "Failure": {
+          "type": "string"
+        },
+        "ID": {
+          "type": "string"
+        },
+        "Operator": {
+          "type": "string"
+        },
+        "Phase": {
+          "type": "string"
+        },
+        "Shard": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Source": {
+          "type": "string"
+        },
+        "Target": {
+          "type": "string"
+        },
+        "Updated": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ID",
+        "Operator",
+        "Source",
+        "Target",
+        "Phase",
+        "Failure",
+        "Updated",
+        "Shard"
+      ],
+      "type": "object"
+    },
+    "DirectoryEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "Atom": {
+          "type": "string"
+        },
+        "Element": {
+          "type": "string"
+        },
+        "Node": {
+          "type": "string"
+        },
+        "Recovery": {
+          "type": "string"
+        },
+        "Shard": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "State": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "Element",
+        "Atom",
+        "Node",
+        "Recovery",
+        "State",
+        "Shard"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "Chain": {
+          "type": "string"
+        },
+        "From": {
+          "type": "string"
+        },
+        "Kind": {
+          "type": "string"
+        },
+        "Method": {
+          "type": "string"
+        },
+        "Time": {
+          "type": "string"
+        },
+        "To": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "Time",
+        "Kind",
+        "From",
+        "To",
+        "Method",
+        "Chain"
+      ],
+      "type": "object"
+    },
+    "MoveActor": {
+      "additionalProperties": false,
+      "properties": {
+        "Atom": {
+          "type": "string"
+        },
+        "Element": {
+          "type": "string"
+        },
+        "Mode": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "Element",
+        "Atom",
+        "Mode"
+      ],
+      "type": "object"
+    },
+    "Node": {
+      "additionalProperties": false,
+      "properties": {
+        "Actors": {
+          "items": {
+            "$ref": "#/$defs/Actor"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "Administer": {
+          "type": "boolean"
+        },
+        "Capacity": {
+          "format": "int",
+          "type": "integer"
+        },
+        "Changes": {
+          "items": {
+            "$ref": "#/$defs/Change"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ClusterError": {
+          "type": "string"
+        },
+        "Cosmos": {
+          "type": "string"
+        },
+        "Cycles": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Directory": {
+          "items": {
+            "$ref": "#/$defs/DirectoryEntry"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "Events": {
+          "items": {
+            "$ref": "#/$defs/Event"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "Goroutines": {
+          "format": "int",
+          "type": "integer"
+        },
+        "Healthy": {
+          "type": "boolean"
+        },
+        "HeapBytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Managed": {
+          "type": "boolean"
+        },
+        "Node": {
+          "type": "string"
+        },
+        "Peers": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "Readiness": {
+          "$ref": "#/$defs/Readiness"
+        },
+        "RuntimeVersion": {
+          "type": "string"
+        },
+        "Shards": {
+          "items": {
+            "$ref": "#/$defs/ShardStatus"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "Startup": {
+          "type": "string"
+        },
+        "State": {
+          "type": "string"
+        },
+        "Timeouts": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "UptimeSec": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "WaitPaths": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "Waits": {
+          "items": {
+            "$ref": "#/$defs/Wait"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "Weight": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "RuntimeVersion",
+        "Managed",
+        "Administer",
+        "Directory",
+        "Shards",
+        "Changes",
+        "WaitPaths",
+        "Weight",
+        "Capacity",
+        "ClusterError",
+        "Readiness",
+        "Cosmos",
+        "Node",
+        "Startup",
+        "State",
+        "Peers",
+        "Healthy",
+        "UptimeSec",
+        "Goroutines",
+        "HeapBytes",
+        "Actors",
+        "Waits",
+        "Events",
+        "Cycles",
+        "Timeouts"
+      ],
+      "type": "object"
+    },
+    "Profile": {
+      "additionalProperties": false,
+      "properties": {
+        "Constraints": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "Editable": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "Healthy": {
+          "type": "boolean"
+        },
+        "Language": {
+          "type": "string"
+        },
+        "MemoryBytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Persistence": {
+          "type": "string"
+        },
+        "Schema": {},
+        "Version": {
+          "type": "string"
+        },
+        "Visible": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "Language",
+        "Version",
+        "Persistence",
+        "Healthy",
+        "MemoryBytes",
+        "Visible",
+        "Editable",
+        "Constraints",
+        "Schema"
+      ],
+      "type": "object"
+    },
+    "Readiness": {
+      "additionalProperties": false,
+      "properties": {
+        "Live": {
+          "type": "boolean"
+        },
+        "Placement": {
+          "type": "boolean"
+        },
+        "Reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "Serving": {
+          "type": "boolean"
+        },
+        "WatchAgeMS": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "WatchRevision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "Live",
+        "Serving",
+        "Placement",
+        "Reasons",
+        "WatchRevision",
+        "WatchAgeMS"
+      ],
+      "type": "object"
+    },
+    "ShardMove": {
+      "additionalProperties": false,
+      "properties": {
+        "Failure": {
+          "type": "string"
+        },
+        "ID": {
+          "type": "string"
+        },
+        "Operator": {
+          "type": "string"
+        },
+        "Phase": {
+          "type": "string"
+        },
+        "Shard": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Source": {
+          "type": "string"
+        },
+        "Target": {
+          "type": "string"
+        },
+        "Updated": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "Shard",
+        "ID",
+        "Source",
+        "Target",
+        "Phase",
+        "Operator",
+        "Failure",
+        "Updated"
+      ],
+      "type": "object"
+    },
+    "ShardPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "Action": {
+          "type": "string"
+        },
+        "Actors": {
+          "items": {
+            "$ref": "#/$defs/MoveActor"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "Blockers": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "Fence": {
+          "type": "string"
+        },
+        "Revision": {
+          "type": "string"
+        },
+        "Shard": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Source": {
+          "type": "string"
+        },
+        "Target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "Shard",
+        "Source",
+        "Target",
+        "Action",
+        "Fence",
+        "Revision",
+        "Actors",
+        "Blockers"
+      ],
+      "type": "object"
+    },
+    "ShardStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "Actors": {
+          "format": "int",
+          "type": "integer"
+        },
+        "Failure": {
+          "type": "string"
+        },
+        "Fence": {
+          "type": "string"
+        },
+        "Operation": {
+          "type": "string"
+        },
+        "Owner": {
+          "type": "string"
+        },
+        "Phase": {
+          "type": "string"
+        },
+        "Shard": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "Shard",
+        "Owner",
+        "Fence",
+        "Target",
+        "Phase",
+        "Operation",
+        "Failure",
+        "Actors"
+      ],
+      "type": "object"
+    },
+    "View": {
+      "additionalProperties": false,
+      "properties": {
+        "Data": {},
+        "Editable": {
+          "type": "boolean"
+        },
+        "Profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Profile"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "Revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "Revision",
+        "Data",
+        "Editable"
+      ],
+      "type": "object"
+    },
+    "Wait": {
+      "additionalProperties": false,
+      "properties": {
+        "ElapsedMS": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "From": {
+          "type": "string"
+        },
+        "ID": {
+          "type": "string"
+        },
+        "Kind": {
+          "type": "string"
+        },
+        "Method": {
+          "type": "string"
+        },
+        "To": {
+          "type": "string"
+        },
+        "Turn": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ID",
+        "From",
+        "To",
+        "Kind",
+        "Method",
+        "Turn",
+        "ElapsedMS"
+      ],
+      "type": "object"
+    },
+    "elementSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "format": "int",
+          "type": "integer"
+        },
+        "atoms": {
+          "format": "int",
+          "type": "integer"
+        },
+        "messages": {
+          "additionalProperties": {
+            "$ref": "#/$defs/messageSchema"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "atoms",
+        "active",
+        "messages"
+      ],
+      "type": "object"
+    },
+    "messageSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "in": {
+          "type": "string"
+        },
+        "out": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "in",
+        "out"
+      ],
+      "type": "object"
+    },
+    "runtimeSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cosmos": {
+          "type": "string"
+        },
+        "elements": {
+          "items": {
+            "$ref": "#/$defs/elementSchema"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "node": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cosmos",
+        "node",
+        "elements"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "x-responses": {
+    "GET /actor": {
+      "$ref": "#/$defs/View"
+    },
+    "GET /debug/atomos/deadlocks": {
+      "items": {
+        "$ref": "#/$defs/Event"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "GET /debug/atomos/slow-handlers": {
+      "items": {
+        "$ref": "#/$defs/Actor"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "GET /debug/atomos/waits": {
+      "items": {
+        "$ref": "#/$defs/Wait"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "GET /livez": {
+      "$ref": "#/$defs/Readiness"
+    },
+    "GET /placementz": {
+      "$ref": "#/$defs/Readiness"
+    },
+    "GET /readyz": {
+      "$ref": "#/$defs/Readiness"
+    },
+    "GET /runtime": {
+      "$ref": "#/$defs/Node"
+    },
+    "GET /schema": {
+      "$ref": "#/$defs/runtimeSchema"
+    },
+    "GET /shard": {
+      "$ref": "#/$defs/ShardPlan"
+    },
+    "POST /shard": {
+      "$ref": "#/$defs/ShardMove"
+    },
+    "PUT /actor": {
+      "$ref": "#/$defs/View"
+    }
+  }
+}

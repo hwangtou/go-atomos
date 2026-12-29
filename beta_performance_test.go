@@ -31,8 +31,16 @@ func TestBetaPerformance(t *testing.T) {
 	if err = json.Unmarshal(data, &targets); err != nil {
 		t.Fatal(err)
 	}
+	if targets.Local.MinCallsPerSecond <= 0 || targets.Loopback.MinCallsPerSecond <= 0 ||
+		targets.Local.MaxP99Millis <= 0 || targets.Loopback.MaxP99Millis <= 0 || targets.MaxRecoveryMillis <= 0 {
+		t.Fatal("all five thresholds must be positive")
+	}
 	report := map[string]any{"go": runtime.Version(), "arch": runtime.GOARCH, "gomaxprocs": runtime.GOMAXPROCS(0), "targets": json.RawMessage(data)}
-	for name, goal := range map[string]callTarget{"local": targets.Local, "loopback": targets.Loopback} {
+	for _, tc := range []struct {
+		name string
+		goal callTarget
+	}{{"local", targets.Local}, {"loopback", targets.Loopback}} {
+		name, goal := tc.name, tc.goal
 		t.Run(name, func(t *testing.T) {
 			src, dst, node, _ := callFixture(t, name == "loopback")
 			callSpawn(t, dst, "echo")

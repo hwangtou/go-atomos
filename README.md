@@ -6,6 +6,9 @@ task scheduling. Actors are organized as **Elements** (actor types) and
 **Atoms** (named actor instances), running inside a **Cosmos** process that
 can stand alone or join an etcd-backed multi-node cluster.
 
+Read the [v3 Beta guide](docs/BETA.md) for the compatibility baselines, fault replay,
+performance gates and Go, Python and Rust worker examples.
+
 ## Features
 
 - **Actor runtime** — every actor owns a serial mailbox; sync/async messaging

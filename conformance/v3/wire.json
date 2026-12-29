@@ -1,0 +1,2770 @@
+{
+  "descriptors": [
+    {
+      "name": "atomos.proto",
+      "package": "atomos",
+      "dependency": [
+        "google/protobuf/any.proto",
+        "google/protobuf/timestamp.proto",
+        "google/protobuf/descriptor.proto"
+      ],
+      "message_type": [
+        {
+          "name": "IDInfo",
+          "field": [
+            {
+              "name": "type",
+              "number": 1,
+              "label": 1,
+              "type": 14,
+              "type_name": ".atomos.IDType",
+              "json_name": "type"
+            },
+            {
+              "name": "cosmos",
+              "number": 2,
+              "label": 1,
+              "type": 9,
+              "json_name": "cosmos"
+            },
+            {
+              "name": "node",
+              "number": 3,
+              "label": 1,
+              "type": 9,
+              "json_name": "node"
+            },
+            {
+              "name": "element",
+              "number": 4,
+              "label": 1,
+              "type": 9,
+              "json_name": "element"
+            },
+            {
+              "name": "atom",
+              "number": 5,
+              "label": 1,
+              "type": 9,
+              "json_name": "atom"
+            },
+            {
+              "name": "version",
+              "number": 6,
+              "label": 1,
+              "type": 4,
+              "json_name": "version"
+            },
+            {
+              "name": "instance_id",
+              "number": 7,
+              "label": 1,
+              "type": 4,
+              "json_name": "instanceId"
+            },
+            {
+              "name": "incarnation",
+              "number": 8,
+              "label": 1,
+              "type": 4,
+              "json_name": "incarnation"
+            },
+            {
+              "name": "startup_id",
+              "number": 9,
+              "label": 1,
+              "type": 4,
+              "json_name": "startupId"
+            },
+            {
+              "name": "fence",
+              "number": 10,
+              "label": 1,
+              "type": 4,
+              "json_name": "fence"
+            },
+            {
+              "name": "shard_id",
+              "number": 11,
+              "label": 1,
+              "type": 13,
+              "json_name": "shardId"
+            }
+          ]
+        },
+        {
+          "name": "LogMail",
+          "field": [
+            {
+              "name": "id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            },
+            {
+              "name": "time",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".google.protobuf.Timestamp",
+              "json_name": "time"
+            },
+            {
+              "name": "level",
+              "number": 3,
+              "label": 1,
+              "type": 14,
+              "type_name": ".atomos.LogLevel",
+              "json_name": "level"
+            },
+            {
+              "name": "message",
+              "number": 4,
+              "label": 1,
+              "type": 9,
+              "json_name": "message"
+            }
+          ]
+        },
+        {
+          "name": "Error",
+          "field": [
+            {
+              "name": "code",
+              "number": 1,
+              "label": 1,
+              "type": 3,
+              "json_name": "code"
+            },
+            {
+              "name": "message",
+              "number": 2,
+              "label": 1,
+              "type": 9,
+              "json_name": "message"
+            },
+            {
+              "name": "call_stacks",
+              "number": 5,
+              "label": 3,
+              "type": 11,
+              "type_name": ".atomos.ErrorCallerInfo",
+              "json_name": "callStacks"
+            },
+            {
+              "name": "operation_id",
+              "number": 6,
+              "label": 1,
+              "type": 9,
+              "json_name": "operationId"
+            }
+          ]
+        },
+        {
+          "name": "ErrorCallerInfo",
+          "field": [
+            {
+              "name": "id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            },
+            {
+              "name": "panic_stack",
+              "number": 2,
+              "label": 1,
+              "type": 9,
+              "json_name": "panicStack"
+            },
+            {
+              "name": "panic_reason",
+              "number": 3,
+              "label": 1,
+              "type": 9,
+              "json_name": "panicReason"
+            },
+            {
+              "name": "file",
+              "number": 4,
+              "label": 1,
+              "type": 9,
+              "json_name": "file"
+            },
+            {
+              "name": "line",
+              "number": 5,
+              "label": 1,
+              "type": 13,
+              "json_name": "line"
+            },
+            {
+              "name": "args",
+              "number": 6,
+              "label": 3,
+              "type": 9,
+              "json_name": "args"
+            }
+          ]
+        },
+        {
+          "name": "Nil"
+        },
+        {
+          "name": "Bool",
+          "field": [
+            {
+              "name": "b",
+              "number": 1,
+              "label": 1,
+              "type": 8,
+              "json_name": "b"
+            }
+          ]
+        },
+        {
+          "name": "Int32",
+          "field": [
+            {
+              "name": "n",
+              "number": 1,
+              "label": 1,
+              "type": 5,
+              "json_name": "n"
+            }
+          ]
+        },
+        {
+          "name": "Int32s",
+          "field": [
+            {
+              "name": "ns",
+              "number": 1,
+              "label": 3,
+              "type": 5,
+              "json_name": "ns"
+            }
+          ]
+        },
+        {
+          "name": "Int64",
+          "field": [
+            {
+              "name": "n",
+              "number": 1,
+              "label": 1,
+              "type": 3,
+              "json_name": "n"
+            }
+          ]
+        },
+        {
+          "name": "Int64s",
+          "field": [
+            {
+              "name": "ns",
+              "number": 1,
+              "label": 3,
+              "type": 3,
+              "json_name": "ns"
+            }
+          ]
+        },
+        {
+          "name": "UInt32",
+          "field": [
+            {
+              "name": "n",
+              "number": 1,
+              "label": 1,
+              "type": 13,
+              "json_name": "n"
+            }
+          ]
+        },
+        {
+          "name": "UInt32s",
+          "field": [
+            {
+              "name": "ns",
+              "number": 1,
+              "label": 3,
+              "type": 13,
+              "json_name": "ns"
+            }
+          ]
+        },
+        {
+          "name": "UInt64",
+          "field": [
+            {
+              "name": "n",
+              "number": 1,
+              "label": 1,
+              "type": 4,
+              "json_name": "n"
+            }
+          ]
+        },
+        {
+          "name": "UInt64s",
+          "field": [
+            {
+              "name": "ns",
+              "number": 1,
+              "label": 3,
+              "type": 4,
+              "json_name": "ns"
+            }
+          ]
+        },
+        {
+          "name": "Float32",
+          "field": [
+            {
+              "name": "f",
+              "number": 1,
+              "label": 1,
+              "type": 2,
+              "json_name": "f"
+            }
+          ]
+        },
+        {
+          "name": "Float32s",
+          "field": [
+            {
+              "name": "fs",
+              "number": 1,
+              "label": 3,
+              "type": 2,
+              "json_name": "fs"
+            }
+          ]
+        },
+        {
+          "name": "Float64",
+          "field": [
+            {
+              "name": "f",
+              "number": 1,
+              "label": 1,
+              "type": 1,
+              "json_name": "f"
+            }
+          ]
+        },
+        {
+          "name": "Float64s",
+          "field": [
+            {
+              "name": "fs",
+              "number": 1,
+              "label": 3,
+              "type": 1,
+              "json_name": "fs"
+            }
+          ]
+        },
+        {
+          "name": "String",
+          "field": [
+            {
+              "name": "s",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "s"
+            }
+          ]
+        },
+        {
+          "name": "Strings",
+          "field": [
+            {
+              "name": "ss",
+              "number": 1,
+              "label": 3,
+              "type": 9,
+              "json_name": "ss"
+            }
+          ]
+        },
+        {
+          "name": "Bytes",
+          "field": [
+            {
+              "name": "b",
+              "number": 1,
+              "label": 1,
+              "type": 12,
+              "json_name": "b"
+            }
+          ]
+        },
+        {
+          "name": "Config",
+          "field": [
+            {
+              "name": "cosmos",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "cosmos"
+            },
+            {
+              "name": "node",
+              "number": 2,
+              "label": 1,
+              "type": 9,
+              "json_name": "node"
+            },
+            {
+              "name": "log_level",
+              "number": 3,
+              "label": 1,
+              "type": 14,
+              "type_name": ".atomos.LogLevel",
+              "json_name": "logLevel"
+            },
+            {
+              "name": "log_path",
+              "number": 4,
+              "label": 1,
+              "type": 9,
+              "json_name": "logPath"
+            },
+            {
+              "name": "log_max_size",
+              "number": 5,
+              "label": 1,
+              "type": 3,
+              "json_name": "logMaxSize"
+            },
+            {
+              "name": "build_path",
+              "number": 6,
+              "label": 1,
+              "type": 9,
+              "json_name": "buildPath"
+            },
+            {
+              "name": "bin_path",
+              "number": 7,
+              "label": 1,
+              "type": 9,
+              "json_name": "binPath"
+            },
+            {
+              "name": "run_path",
+              "number": 8,
+              "label": 1,
+              "type": 9,
+              "json_name": "runPath"
+            },
+            {
+              "name": "etc_path",
+              "number": 9,
+              "label": 1,
+              "type": 9,
+              "json_name": "etcPath"
+            },
+            {
+              "name": "enable_cluster",
+              "number": 10,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.CosmosClusterConfig",
+              "json_name": "enableCluster"
+            },
+            {
+              "name": "enable_elements",
+              "number": 11,
+              "label": 3,
+              "type": 9,
+              "json_name": "enableElements"
+            },
+            {
+              "name": "customize",
+              "number": 12,
+              "label": 3,
+              "type": 11,
+              "type_name": ".atomos.Config.CustomizeEntry",
+              "json_name": "customize"
+            }
+          ],
+          "nested_type": [
+            {
+              "name": "CustomizeEntry",
+              "field": [
+                {
+                  "name": "key",
+                  "number": 1,
+                  "label": 1,
+                  "type": 9,
+                  "json_name": "key"
+                },
+                {
+                  "name": "value",
+                  "number": 2,
+                  "label": 1,
+                  "type": 12,
+                  "json_name": "value"
+                }
+              ],
+              "options": {
+                "map_entry": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "CosmosClusterConfig",
+          "field": [
+            {
+              "name": "enable",
+              "number": 1,
+              "label": 1,
+              "type": 8,
+              "json_name": "enable"
+            },
+            {
+              "name": "etcd_endpoints",
+              "number": 2,
+              "label": 3,
+              "type": 9,
+              "json_name": "etcdEndpoints"
+            },
+            {
+              "name": "optional_ports",
+              "number": 3,
+              "label": 3,
+              "type": 5,
+              "json_name": "optionalPorts"
+            },
+            {
+              "name": "enable_cert",
+              "number": 4,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.CertConfig",
+              "json_name": "enableCert"
+            },
+            {
+              "name": "allow_insecure",
+              "number": 5,
+              "label": 1,
+              "type": 8,
+              "json_name": "allowInsecure"
+            },
+            {
+              "name": "admin_nodes",
+              "number": 6,
+              "label": 3,
+              "type": 9,
+              "json_name": "adminNodes"
+            }
+          ]
+        },
+        {
+          "name": "CertConfig",
+          "field": [
+            {
+              "name": "cert_path",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "certPath"
+            },
+            {
+              "name": "key_path",
+              "number": 2,
+              "label": 1,
+              "type": 9,
+              "json_name": "keyPath"
+            },
+            {
+              "name": "insecure_skip_verify",
+              "number": 3,
+              "label": 1,
+              "type": 8,
+              "json_name": "insecureSkipVerify"
+            },
+            {
+              "name": "client_cert_path",
+              "number": 4,
+              "label": 1,
+              "type": 9,
+              "json_name": "clientCertPath"
+            },
+            {
+              "name": "client_key_path",
+              "number": 5,
+              "label": 1,
+              "type": 9,
+              "json_name": "clientKeyPath"
+            },
+            {
+              "name": "client_ca_path",
+              "number": 6,
+              "label": 1,
+              "type": 9,
+              "json_name": "clientCaPath"
+            }
+          ]
+        },
+        {
+          "name": "ElementConfig",
+          "field": [
+            {
+              "name": "name",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "name"
+            },
+            {
+              "name": "version",
+              "number": 2,
+              "label": 1,
+              "type": 4,
+              "json_name": "version"
+            },
+            {
+              "name": "messages",
+              "number": 3,
+              "label": 3,
+              "type": 11,
+              "type_name": ".atomos.ElementConfig.MessagesEntry",
+              "json_name": "messages"
+            }
+          ],
+          "nested_type": [
+            {
+              "name": "MessagesEntry",
+              "field": [
+                {
+                  "name": "key",
+                  "number": 1,
+                  "label": 1,
+                  "type": 9,
+                  "json_name": "key"
+                },
+                {
+                  "name": "value",
+                  "number": 2,
+                  "label": 1,
+                  "type": 11,
+                  "type_name": ".atomos.AtomMessageConfig",
+                  "json_name": "value"
+                }
+              ],
+              "options": {
+                "map_entry": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "AtomMessageConfig",
+          "field": [
+            {
+              "name": "in",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".google.protobuf.Any",
+              "json_name": "in"
+            },
+            {
+              "name": "out",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".google.protobuf.Any",
+              "json_name": "out"
+            }
+          ]
+        },
+        {
+          "name": "IDTrackerInfo",
+          "field": [
+            {
+              "name": "file",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "file"
+            },
+            {
+              "name": "line",
+              "number": 2,
+              "label": 1,
+              "type": 5,
+              "json_name": "line"
+            },
+            {
+              "name": "name",
+              "number": 3,
+              "label": 1,
+              "type": 9,
+              "json_name": "name"
+            }
+          ]
+        },
+        {
+          "name": "ElementBroadcastI",
+          "field": [
+            {
+              "name": "key",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "key"
+            },
+            {
+              "name": "content_type",
+              "number": 2,
+              "label": 1,
+              "type": 9,
+              "json_name": "contentType"
+            },
+            {
+              "name": "content_buffer",
+              "number": 3,
+              "label": 1,
+              "type": 12,
+              "json_name": "contentBuffer"
+            }
+          ]
+        },
+        {
+          "name": "ElementBroadcastO"
+        },
+        {
+          "name": "CosmosNodeVersionInfo",
+          "field": [
+            {
+              "name": "node",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "node"
+            },
+            {
+              "name": "address",
+              "number": 2,
+              "label": 1,
+              "type": 9,
+              "json_name": "address"
+            },
+            {
+              "name": "id",
+              "number": 3,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            },
+            {
+              "name": "state",
+              "number": 4,
+              "label": 1,
+              "type": 14,
+              "type_name": ".atomos.ClusterNodeState",
+              "json_name": "state"
+            },
+            {
+              "name": "elements",
+              "number": 5,
+              "label": 3,
+              "type": 11,
+              "type_name": ".atomos.CosmosNodeVersionInfo.ElementsEntry",
+              "json_name": "elements"
+            },
+            {
+              "name": "startup_id",
+              "number": 6,
+              "label": 1,
+              "type": 4,
+              "json_name": "startupId"
+            },
+            {
+              "name": "protocol_version",
+              "number": 7,
+              "label": 1,
+              "type": 13,
+              "json_name": "protocolVersion"
+            },
+            {
+              "name": "cluster_contract",
+              "number": 8,
+              "label": 1,
+              "type": 9,
+              "json_name": "clusterContract"
+            }
+          ],
+          "nested_type": [
+            {
+              "name": "ElementsEntry",
+              "field": [
+                {
+                  "name": "key",
+                  "number": 1,
+                  "label": 1,
+                  "type": 9,
+                  "json_name": "key"
+                },
+                {
+                  "name": "value",
+                  "number": 2,
+                  "label": 1,
+                  "type": 11,
+                  "type_name": ".atomos.IDInfo",
+                  "json_name": "value"
+                }
+              ],
+              "options": {
+                "map_entry": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "CosmosNodeVersionLock",
+          "field": [
+            {
+              "name": "current",
+              "number": 1,
+              "label": 1,
+              "type": 3,
+              "json_name": "current"
+            },
+            {
+              "name": "versions",
+              "number": 2,
+              "label": 3,
+              "type": 3,
+              "json_name": "versions"
+            }
+          ]
+        },
+        {
+          "name": "AtomOwnershipInfo",
+          "field": [
+            {
+              "name": "id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            },
+            {
+              "name": "incarnation",
+              "number": 2,
+              "label": 1,
+              "type": 4,
+              "json_name": "incarnation"
+            },
+            {
+              "name": "startup_id",
+              "number": 3,
+              "label": 1,
+              "type": 4,
+              "json_name": "startupId"
+            },
+            {
+              "name": "fence",
+              "number": 4,
+              "label": 1,
+              "type": 4,
+              "json_name": "fence"
+            },
+            {
+              "name": "state",
+              "number": 5,
+              "label": 1,
+              "type": 14,
+              "type_name": ".atomos.AtomLifecycleState",
+              "json_name": "state"
+            }
+          ]
+        },
+        {
+          "name": "AtomOperationInfo",
+          "field": [
+            {
+              "name": "operation_id",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "operationId"
+            },
+            {
+              "name": "kind",
+              "number": 2,
+              "label": 1,
+              "type": 14,
+              "type_name": ".atomos.AtomOperationKind",
+              "json_name": "kind"
+            },
+            {
+              "name": "state",
+              "number": 3,
+              "label": 1,
+              "type": 14,
+              "type_name": ".atomos.AtomOperationState",
+              "json_name": "state"
+            },
+            {
+              "name": "id",
+              "number": 4,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            },
+            {
+              "name": "fingerprint",
+              "number": 5,
+              "label": 1,
+              "type": 9,
+              "json_name": "fingerprint"
+            },
+            {
+              "name": "start_time",
+              "number": 6,
+              "label": 1,
+              "type": 11,
+              "type_name": ".google.protobuf.Timestamp",
+              "json_name": "startTime"
+            },
+            {
+              "name": "finish_time",
+              "number": 7,
+              "label": 1,
+              "type": 11,
+              "type_name": ".google.protobuf.Timestamp",
+              "json_name": "finishTime"
+            },
+            {
+              "name": "error",
+              "number": 8,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            },
+            {
+              "name": "retain_until_unix_nano",
+              "number": 9,
+              "label": 1,
+              "type": 3,
+              "json_name": "retainUntilUnixNano"
+            }
+          ]
+        },
+        {
+          "name": "AtomControlResult",
+          "field": [
+            {
+              "name": "operation_id",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "operationId"
+            },
+            {
+              "name": "id",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            },
+            {
+              "name": "ownership",
+              "number": 3,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomOwnershipInfo",
+              "json_name": "ownership"
+            },
+            {
+              "name": "operation",
+              "number": 4,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomOperationInfo",
+              "json_name": "operation"
+            },
+            {
+              "name": "error",
+              "number": 5,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            }
+          ]
+        },
+        {
+          "name": "AtomLifecycleRecord",
+          "field": [
+            {
+              "name": "element",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "element"
+            },
+            {
+              "name": "atom",
+              "number": 2,
+              "label": 1,
+              "type": 9,
+              "json_name": "atom"
+            },
+            {
+              "name": "next_fence",
+              "number": 3,
+              "label": 1,
+              "type": 4,
+              "json_name": "nextFence"
+            },
+            {
+              "name": "terminal",
+              "number": 4,
+              "label": 1,
+              "type": 14,
+              "type_name": ".atomos.AtomLifecycleState",
+              "json_name": "terminal"
+            },
+            {
+              "name": "terminal_id",
+              "number": 5,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "terminalId"
+            }
+          ]
+        },
+        {
+          "name": "AtomOwnershipRecord",
+          "field": [
+            {
+              "name": "ownership",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomOwnershipInfo",
+              "json_name": "ownership"
+            },
+            {
+              "name": "lease_id",
+              "number": 2,
+              "label": 1,
+              "type": 3,
+              "json_name": "leaseId"
+            },
+            {
+              "name": "operation_id",
+              "number": 3,
+              "label": 1,
+              "type": 9,
+              "json_name": "operationId"
+            }
+          ]
+        },
+        {
+          "name": "ShardLifecycleRecord",
+          "field": [
+            {
+              "name": "shard_id",
+              "number": 1,
+              "label": 1,
+              "type": 13,
+              "json_name": "shardId"
+            },
+            {
+              "name": "next_fence",
+              "number": 2,
+              "label": 1,
+              "type": 4,
+              "json_name": "nextFence"
+            }
+          ]
+        },
+        {
+          "name": "ShardOwnershipRecord",
+          "field": [
+            {
+              "name": "shard_id",
+              "number": 1,
+              "label": 1,
+              "type": 13,
+              "json_name": "shardId"
+            },
+            {
+              "name": "fence",
+              "number": 2,
+              "label": 1,
+              "type": 4,
+              "json_name": "fence"
+            },
+            {
+              "name": "startup_id",
+              "number": 3,
+              "label": 1,
+              "type": 4,
+              "json_name": "startupId"
+            },
+            {
+              "name": "node",
+              "number": 4,
+              "label": 1,
+              "type": 9,
+              "json_name": "node"
+            },
+            {
+              "name": "lease_id",
+              "number": 5,
+              "label": 1,
+              "type": 3,
+              "json_name": "leaseId"
+            }
+          ]
+        },
+        {
+          "name": "AtomOperationRecord",
+          "field": [
+            {
+              "name": "operation",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomOperationInfo",
+              "json_name": "operation"
+            },
+            {
+              "name": "result",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomControlResult",
+              "json_name": "result"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteTryKillingReq"
+        },
+        {
+          "name": "CosmosRemoteTryKillingRsp",
+          "field": [
+            {
+              "name": "error",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteDrainNodeReq",
+          "field": [
+            {
+              "name": "deadline_sec",
+              "number": 1,
+              "label": 1,
+              "type": 3,
+              "json_name": "deadlineSec"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteDrainNodeRsp",
+          "field": [
+            {
+              "name": "error",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteGetAtomIDReq",
+          "field": [
+            {
+              "name": "element",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "element"
+            },
+            {
+              "name": "atom",
+              "number": 2,
+              "label": 1,
+              "type": 9,
+              "json_name": "atom"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteGetAtomIDRsp",
+          "field": [
+            {
+              "name": "id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            },
+            {
+              "name": "error",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteGetIDStateReq",
+          "field": [
+            {
+              "name": "id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteGetIDStateRsp",
+          "field": [
+            {
+              "name": "error",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            },
+            {
+              "name": "state",
+              "number": 2,
+              "label": 1,
+              "type": 5,
+              "json_name": "state"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteGetIDIdleTimeReq",
+          "field": [
+            {
+              "name": "id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteGetIDIdleTimeRsp",
+          "field": [
+            {
+              "name": "error",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            },
+            {
+              "name": "idle_time",
+              "number": 2,
+              "label": 1,
+              "type": 3,
+              "json_name": "idleTime"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteGetElementInfoReq",
+          "field": [
+            {
+              "name": "element",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "element"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteGetElementInfoRsp",
+          "field": [
+            {
+              "name": "atoms_num",
+              "number": 1,
+              "label": 1,
+              "type": 4,
+              "json_name": "atomsNum"
+            },
+            {
+              "name": "active_atoms_num",
+              "number": 2,
+              "label": 1,
+              "type": 4,
+              "json_name": "activeAtomsNum"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteSpawnAtomReq",
+          "field": [
+            {
+              "name": "caller_id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "callerId"
+            },
+            {
+              "name": "element",
+              "number": 3,
+              "label": 1,
+              "type": 9,
+              "json_name": "element"
+            },
+            {
+              "name": "atom",
+              "number": 4,
+              "label": 1,
+              "type": 9,
+              "json_name": "atom"
+            },
+            {
+              "name": "args",
+              "number": 5,
+              "label": 1,
+              "type": 11,
+              "type_name": ".google.protobuf.Any",
+              "json_name": "args"
+            },
+            {
+              "name": "cosmos_args",
+              "number": 6,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.CosmosArgs",
+              "json_name": "cosmosArgs"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteSpawnAtomRsp",
+          "field": [
+            {
+              "name": "id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            },
+            {
+              "name": "error",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteSyncMessagingByNameReq",
+          "field": [
+            {
+              "name": "caller_id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "callerId"
+            },
+            {
+              "name": "to",
+              "number": 3,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "to"
+            },
+            {
+              "name": "cosmos_args",
+              "number": 4,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.CosmosArgs",
+              "json_name": "cosmosArgs"
+            },
+            {
+              "name": "message",
+              "number": 5,
+              "label": 1,
+              "type": 9,
+              "json_name": "message"
+            },
+            {
+              "name": "args",
+              "number": 6,
+              "label": 1,
+              "type": 11,
+              "type_name": ".google.protobuf.Any",
+              "json_name": "args"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteSyncMessagingByNameRsp",
+          "field": [
+            {
+              "name": "reply",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".google.protobuf.Any",
+              "json_name": "reply"
+            },
+            {
+              "name": "error",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteAsyncMessagingByNameReq",
+          "field": [
+            {
+              "name": "caller_id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "callerId"
+            },
+            {
+              "name": "to_id",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "toId"
+            },
+            {
+              "name": "cosmos_args",
+              "number": 3,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.CosmosArgs",
+              "json_name": "cosmosArgs"
+            },
+            {
+              "name": "startup_id",
+              "number": 4,
+              "label": 1,
+              "type": 4,
+              "json_name": "startupId"
+            },
+            {
+              "name": "async_id",
+              "number": 5,
+              "label": 1,
+              "type": 4,
+              "json_name": "asyncId"
+            },
+            {
+              "name": "message",
+              "number": 6,
+              "label": 1,
+              "type": 9,
+              "json_name": "message"
+            },
+            {
+              "name": "args",
+              "number": 7,
+              "label": 1,
+              "type": 11,
+              "type_name": ".google.protobuf.Any",
+              "json_name": "args"
+            },
+            {
+              "name": "message_id",
+              "number": 8,
+              "label": 1,
+              "type": 9,
+              "json_name": "messageId"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteAsyncMessagingByNameRsp",
+          "field": [
+            {
+              "name": "error",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteAsyncOnMessageCallbackReq",
+          "field": [
+            {
+              "name": "to_id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "toId"
+            },
+            {
+              "name": "callback_id",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "callbackId"
+            },
+            {
+              "name": "startup_id",
+              "number": 3,
+              "label": 1,
+              "type": 4,
+              "json_name": "startupId"
+            },
+            {
+              "name": "async_id",
+              "number": 4,
+              "label": 1,
+              "type": 4,
+              "json_name": "asyncId"
+            },
+            {
+              "name": "message",
+              "number": 5,
+              "label": 1,
+              "type": 9,
+              "json_name": "message"
+            },
+            {
+              "name": "args",
+              "number": 6,
+              "label": 1,
+              "type": 11,
+              "type_name": ".google.protobuf.Any",
+              "json_name": "args"
+            },
+            {
+              "name": "error",
+              "number": 7,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            },
+            {
+              "name": "caller_id",
+              "number": 8,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "callerId"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteAsyncOnMessageCallbackRsp",
+          "field": [
+            {
+              "name": "error",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteKillAtomReq",
+          "field": [
+            {
+              "name": "caller_id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "callerId"
+            },
+            {
+              "name": "id",
+              "number": 3,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            },
+            {
+              "name": "cosmos_args",
+              "number": 4,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.CosmosArgs",
+              "json_name": "cosmosArgs"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteKillAtomRsp",
+          "field": [
+            {
+              "name": "error",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteElementBroadcastReq",
+          "field": [
+            {
+              "name": "caller_id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "callerId"
+            },
+            {
+              "name": "key",
+              "number": 3,
+              "label": 1,
+              "type": 9,
+              "json_name": "key"
+            },
+            {
+              "name": "content_type",
+              "number": 4,
+              "label": 1,
+              "type": 9,
+              "json_name": "contentType"
+            },
+            {
+              "name": "content_buffer",
+              "number": 5,
+              "label": 1,
+              "type": 12,
+              "json_name": "contentBuffer"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteElementBroadcastRsp",
+          "field": [
+            {
+              "name": "error",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            }
+          ]
+        },
+        {
+          "name": "CosmosArgs",
+          "field": [
+            {
+              "name": "types",
+              "number": 1,
+              "label": 3,
+              "type": 5,
+              "json_name": "types"
+            },
+            {
+              "name": "base_atomos_timeout_in_nano",
+              "number": 2,
+              "label": 1,
+              "type": 3,
+              "json_name": "baseAtomosTimeoutInNano"
+            },
+            {
+              "name": "base_atomos_append_to_head",
+              "number": 3,
+              "label": 1,
+              "type": 8,
+              "json_name": "baseAtomosAppendToHead"
+            },
+            {
+              "name": "base_atomos_wait_killed",
+              "number": 4,
+              "label": 1,
+              "type": 8,
+              "json_name": "baseAtomosWaitKilled"
+            },
+            {
+              "name": "wait_chain",
+              "number": 5,
+              "label": 3,
+              "type": 9,
+              "json_name": "waitChain"
+            },
+            {
+              "name": "protocol_version",
+              "number": 6,
+              "label": 1,
+              "type": 13,
+              "json_name": "protocolVersion"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteSpawnAtomControlledReq",
+          "field": [
+            {
+              "name": "caller_id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "callerId"
+            },
+            {
+              "name": "element",
+              "number": 2,
+              "label": 1,
+              "type": 9,
+              "json_name": "element"
+            },
+            {
+              "name": "atom",
+              "number": 3,
+              "label": 1,
+              "type": 9,
+              "json_name": "atom"
+            },
+            {
+              "name": "args",
+              "number": 4,
+              "label": 1,
+              "type": 11,
+              "type_name": ".google.protobuf.Any",
+              "json_name": "args"
+            },
+            {
+              "name": "cosmos_args",
+              "number": 5,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.CosmosArgs",
+              "json_name": "cosmosArgs"
+            },
+            {
+              "name": "operation_id",
+              "number": 6,
+              "label": 1,
+              "type": 9,
+              "json_name": "operationId"
+            },
+            {
+              "name": "expected_ownership",
+              "number": 7,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomOwnershipInfo",
+              "json_name": "expectedOwnership"
+            },
+            {
+              "name": "fingerprint",
+              "number": 8,
+              "label": 1,
+              "type": 9,
+              "json_name": "fingerprint"
+            },
+            {
+              "name": "retain",
+              "number": 9,
+              "label": 1,
+              "type": 8,
+              "json_name": "retain"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteSpawnAtomControlledRsp",
+          "field": [
+            {
+              "name": "error",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            },
+            {
+              "name": "result",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomControlResult",
+              "json_name": "result"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteHaltAtomControlledReq",
+          "field": [
+            {
+              "name": "caller_id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "callerId"
+            },
+            {
+              "name": "id",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            },
+            {
+              "name": "cosmos_args",
+              "number": 3,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.CosmosArgs",
+              "json_name": "cosmosArgs"
+            },
+            {
+              "name": "operation_id",
+              "number": 4,
+              "label": 1,
+              "type": 9,
+              "json_name": "operationId"
+            },
+            {
+              "name": "expected_ownership",
+              "number": 5,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomOwnershipInfo",
+              "json_name": "expectedOwnership"
+            },
+            {
+              "name": "fingerprint",
+              "number": 6,
+              "label": 1,
+              "type": 9,
+              "json_name": "fingerprint"
+            },
+            {
+              "name": "retain",
+              "number": 7,
+              "label": 1,
+              "type": 8,
+              "json_name": "retain"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteHaltAtomControlledRsp",
+          "field": [
+            {
+              "name": "error",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            },
+            {
+              "name": "result",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomControlResult",
+              "json_name": "result"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteLookupAtomReq",
+          "field": [
+            {
+              "name": "id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteLookupAtomRsp",
+          "field": [
+            {
+              "name": "error",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            },
+            {
+              "name": "state",
+              "number": 2,
+              "label": 1,
+              "type": 14,
+              "type_name": ".atomos.AtomLifecycleState",
+              "json_name": "state"
+            },
+            {
+              "name": "ownership",
+              "number": 3,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomOwnershipInfo",
+              "json_name": "ownership"
+            },
+            {
+              "name": "operation",
+              "number": 4,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomOperationInfo",
+              "json_name": "operation"
+            },
+            {
+              "name": "id",
+              "number": 5,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteGetAtomOperationReq",
+          "field": [
+            {
+              "name": "operation_id",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "operationId"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteGetAtomOperationRsp",
+          "field": [
+            {
+              "name": "error",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            },
+            {
+              "name": "operation",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomOperationInfo",
+              "json_name": "operation"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteTakeoverAtomReq",
+          "field": [
+            {
+              "name": "caller_id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "callerId"
+            },
+            {
+              "name": "id",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "id"
+            },
+            {
+              "name": "operation_id",
+              "number": 3,
+              "label": 1,
+              "type": 9,
+              "json_name": "operationId"
+            },
+            {
+              "name": "expected_ownership",
+              "number": 4,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomOwnershipInfo",
+              "json_name": "expectedOwnership"
+            },
+            {
+              "name": "fingerprint",
+              "number": 5,
+              "label": 1,
+              "type": 9,
+              "json_name": "fingerprint"
+            },
+            {
+              "name": "retain",
+              "number": 6,
+              "label": 1,
+              "type": 8,
+              "json_name": "retain"
+            },
+            {
+              "name": "previous_id",
+              "number": 7,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "previousId"
+            },
+            {
+              "name": "args",
+              "number": 8,
+              "label": 1,
+              "type": 11,
+              "type_name": ".google.protobuf.Any",
+              "json_name": "args"
+            },
+            {
+              "name": "cosmos_args",
+              "number": 9,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.CosmosArgs",
+              "json_name": "cosmosArgs"
+            }
+          ]
+        },
+        {
+          "name": "CosmosRemoteTakeoverAtomRsp",
+          "field": [
+            {
+              "name": "error",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "json_name": "error"
+            },
+            {
+              "name": "result",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.AtomControlResult",
+              "json_name": "result"
+            }
+          ]
+        }
+      ],
+      "enum_type": [
+        {
+          "name": "IDType",
+          "value": [
+            {
+              "name": "InvalidIDType",
+              "number": 0
+            },
+            {
+              "name": "Cosmos",
+              "number": 1
+            },
+            {
+              "name": "Element",
+              "number": 2
+            },
+            {
+              "name": "Atom",
+              "number": 3
+            }
+          ]
+        },
+        {
+          "name": "LogLevel",
+          "value": [
+            {
+              "name": "Debug",
+              "number": 0
+            },
+            {
+              "name": "Info",
+              "number": 1
+            },
+            {
+              "name": "Warn",
+              "number": 2
+            },
+            {
+              "name": "CoreInfo",
+              "number": 3
+            },
+            {
+              "name": "Err",
+              "number": 4
+            },
+            {
+              "name": "Fatal",
+              "number": 5
+            },
+            {
+              "name": "CoreErr",
+              "number": 6
+            },
+            {
+              "name": "CoreFatal",
+              "number": 7
+            }
+          ]
+        },
+        {
+          "name": "ClusterNodeState",
+          "value": [
+            {
+              "name": "ClusterNodeStateInvalid",
+              "number": 0
+            },
+            {
+              "name": "Starting",
+              "number": 1
+            },
+            {
+              "name": "Started",
+              "number": 2
+            },
+            {
+              "name": "Draining",
+              "number": 3
+            },
+            {
+              "name": "Stopping",
+              "number": 4
+            },
+            {
+              "name": "Stopped",
+              "number": 5
+            }
+          ]
+        },
+        {
+          "name": "AtomosMethodType",
+          "value": [
+            {
+              "name": "AtomosMethodAuto",
+              "number": 0
+            },
+            {
+              "name": "AtomosElementMethod",
+              "number": 1
+            },
+            {
+              "name": "AtomosAtomMethod",
+              "number": 2
+            },
+            {
+              "name": "AtomosElementSpawn",
+              "number": 3
+            },
+            {
+              "name": "AtomosAtomSpawn",
+              "number": 4
+            }
+          ]
+        },
+        {
+          "name": "AtomLifecycleState",
+          "value": [
+            {
+              "name": "AtomLifecycleStateUnknown",
+              "number": 0
+            },
+            {
+              "name": "AtomLifecycleStateAbsent",
+              "number": 1
+            },
+            {
+              "name": "AtomLifecycleStateSpawning",
+              "number": 2
+            },
+            {
+              "name": "AtomLifecycleStateRunning",
+              "number": 3
+            },
+            {
+              "name": "AtomLifecycleStateStopping",
+              "number": 4
+            },
+            {
+              "name": "AtomLifecycleStateHalted",
+              "number": 5
+            }
+          ]
+        },
+        {
+          "name": "AtomOperationKind",
+          "value": [
+            {
+              "name": "AtomOperationKindUnknown",
+              "number": 0
+            },
+            {
+              "name": "AtomOperationKindSpawn",
+              "number": 1
+            },
+            {
+              "name": "AtomOperationKindHalt",
+              "number": 2
+            },
+            {
+              "name": "AtomOperationKindTakeover",
+              "number": 3
+            }
+          ]
+        },
+        {
+          "name": "AtomOperationState",
+          "value": [
+            {
+              "name": "AtomOperationStateUnknown",
+              "number": 0
+            },
+            {
+              "name": "AtomOperationStateRunning",
+              "number": 1
+            },
+            {
+              "name": "AtomOperationStateSucceeded",
+              "number": 2
+            },
+            {
+              "name": "AtomOperationStateFailed",
+              "number": 3
+            }
+          ]
+        }
+      ],
+      "service": [
+        {
+          "name": "AtomosRemoteService",
+          "method": [
+            {
+              "name": "TryKilling",
+              "input_type": ".atomos.CosmosRemoteTryKillingReq",
+              "output_type": ".atomos.CosmosRemoteTryKillingRsp",
+              "options": {}
+            },
+            {
+              "name": "DrainNode",
+              "input_type": ".atomos.CosmosRemoteDrainNodeReq",
+              "output_type": ".atomos.CosmosRemoteDrainNodeRsp",
+              "options": {}
+            },
+            {
+              "name": "GetAtomID",
+              "input_type": ".atomos.CosmosRemoteGetAtomIDReq",
+              "output_type": ".atomos.CosmosRemoteGetAtomIDRsp",
+              "options": {}
+            },
+            {
+              "name": "GetIDState",
+              "input_type": ".atomos.CosmosRemoteGetIDStateReq",
+              "output_type": ".atomos.CosmosRemoteGetIDStateRsp",
+              "options": {}
+            },
+            {
+              "name": "GetIDIdleTime",
+              "input_type": ".atomos.CosmosRemoteGetIDIdleTimeReq",
+              "output_type": ".atomos.CosmosRemoteGetIDIdleTimeRsp",
+              "options": {}
+            },
+            {
+              "name": "GetElementInfo",
+              "input_type": ".atomos.CosmosRemoteGetElementInfoReq",
+              "output_type": ".atomos.CosmosRemoteGetElementInfoRsp",
+              "options": {}
+            },
+            {
+              "name": "SpawnAtom",
+              "input_type": ".atomos.CosmosRemoteSpawnAtomReq",
+              "output_type": ".atomos.CosmosRemoteSpawnAtomRsp",
+              "options": {}
+            },
+            {
+              "name": "SyncMessagingByName",
+              "input_type": ".atomos.CosmosRemoteSyncMessagingByNameReq",
+              "output_type": ".atomos.CosmosRemoteSyncMessagingByNameRsp",
+              "options": {}
+            },
+            {
+              "name": "AsyncMessagingByName",
+              "input_type": ".atomos.CosmosRemoteAsyncMessagingByNameReq",
+              "output_type": ".atomos.CosmosRemoteAsyncMessagingByNameRsp",
+              "options": {}
+            },
+            {
+              "name": "AsyncOnMessageCallback",
+              "input_type": ".atomos.CosmosRemoteAsyncOnMessageCallbackReq",
+              "output_type": ".atomos.CosmosRemoteAsyncOnMessageCallbackRsp",
+              "options": {}
+            },
+            {
+              "name": "KillAtom",
+              "input_type": ".atomos.CosmosRemoteKillAtomReq",
+              "output_type": ".atomos.CosmosRemoteKillAtomRsp",
+              "options": {}
+            },
+            {
+              "name": "ElementBroadcast",
+              "input_type": ".atomos.CosmosRemoteElementBroadcastReq",
+              "output_type": ".atomos.CosmosRemoteElementBroadcastRsp",
+              "options": {}
+            },
+            {
+              "name": "SpawnAtomControlled",
+              "input_type": ".atomos.CosmosRemoteSpawnAtomControlledReq",
+              "output_type": ".atomos.CosmosRemoteSpawnAtomControlledRsp",
+              "options": {}
+            },
+            {
+              "name": "HaltAtomControlled",
+              "input_type": ".atomos.CosmosRemoteHaltAtomControlledReq",
+              "output_type": ".atomos.CosmosRemoteHaltAtomControlledRsp",
+              "options": {}
+            },
+            {
+              "name": "LookupAtom",
+              "input_type": ".atomos.CosmosRemoteLookupAtomReq",
+              "output_type": ".atomos.CosmosRemoteLookupAtomRsp",
+              "options": {}
+            },
+            {
+              "name": "GetAtomOperation",
+              "input_type": ".atomos.CosmosRemoteGetAtomOperationReq",
+              "output_type": ".atomos.CosmosRemoteGetAtomOperationRsp",
+              "options": {}
+            },
+            {
+              "name": "TakeoverAtom",
+              "input_type": ".atomos.CosmosRemoteTakeoverAtomReq",
+              "output_type": ".atomos.CosmosRemoteTakeoverAtomRsp",
+              "options": {}
+            }
+          ]
+        }
+      ],
+      "extension": [
+        {
+          "name": "atomos_method",
+          "number": 50001,
+          "label": 1,
+          "type": 14,
+          "type_name": ".atomos.AtomosMethodType",
+          "extendee": ".google.protobuf.MethodOptions",
+          "json_name": "atomosMethod",
+          "proto3_optional": true
+        }
+      ],
+      "options": {
+        "go_package": "github.com/hwangtou/go-atomos/v3;atomos"
+      },
+      "syntax": "proto3"
+    },
+    {
+      "name": "wait_probe.proto",
+      "package": "atomos",
+      "dependency": [
+        "atomos.proto"
+      ],
+      "message_type": [
+        {
+          "name": "WaitQuery",
+          "field": [
+            {
+              "name": "actor",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "actor"
+            },
+            {
+              "name": "incoming",
+              "number": 2,
+              "label": 1,
+              "type": 9,
+              "json_name": "incoming"
+            }
+          ]
+        },
+        {
+          "name": "WaitState",
+          "field": [
+            {
+              "name": "wait_id",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "waitId"
+            },
+            {
+              "name": "target",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "target"
+            },
+            {
+              "name": "incoming_queued",
+              "number": 3,
+              "label": 1,
+              "type": 8,
+              "json_name": "incomingQueued"
+            }
+          ]
+        }
+      ],
+      "service": [
+        {
+          "name": "WaitProbe",
+          "method": [
+            {
+              "name": "Inspect",
+              "input_type": ".atomos.WaitQuery",
+              "output_type": ".atomos.WaitState"
+            }
+          ]
+        }
+      ],
+      "options": {
+        "go_package": "github.com/hwangtou/go-atomos/v3;atomos"
+      },
+      "syntax": "proto3"
+    },
+    {
+      "name": "call_control.proto",
+      "package": "atomos",
+      "dependency": [
+        "atomos.proto"
+      ],
+      "message_type": [
+        {
+          "name": "CancelCallRequest",
+          "field": [
+            {
+              "name": "caller_id",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "callerId"
+            },
+            {
+              "name": "request_id",
+              "number": 2,
+              "label": 1,
+              "type": 9,
+              "json_name": "requestId"
+            }
+          ]
+        }
+      ],
+      "service": [
+        {
+          "name": "CallControl",
+          "method": [
+            {
+              "name": "Cancel",
+              "input_type": ".atomos.CancelCallRequest",
+              "output_type": ".atomos.Nil"
+            }
+          ]
+        }
+      ],
+      "options": {
+        "go_package": "github.com/hwangtou/go-atomos/v3;atomos"
+      },
+      "syntax": "proto3"
+    },
+    {
+      "name": "worker/v1/worker.proto",
+      "package": "atomos.worker.v1",
+      "dependency": [
+        "atomos.proto"
+      ],
+      "message_type": [
+        {
+          "name": "Turn",
+          "field": [
+            {
+              "name": "actor",
+              "number": 1,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "actor"
+            },
+            {
+              "name": "caller",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.IDInfo",
+              "json_name": "caller"
+            },
+            {
+              "name": "turn",
+              "number": 3,
+              "label": 1,
+              "type": 4,
+              "json_name": "turn"
+            },
+            {
+              "name": "parent_turn",
+              "number": 4,
+              "label": 1,
+              "type": 4,
+              "json_name": "parentTurn"
+            },
+            {
+              "name": "request_id",
+              "number": 5,
+              "label": 1,
+              "type": 9,
+              "json_name": "requestId"
+            },
+            {
+              "name": "parent_request_id",
+              "number": 6,
+              "label": 1,
+              "type": 9,
+              "json_name": "parentRequestId"
+            },
+            {
+              "name": "trace_id",
+              "number": 7,
+              "label": 1,
+              "type": 9,
+              "json_name": "traceId"
+            },
+            {
+              "name": "wait_token",
+              "number": 8,
+              "label": 1,
+              "type": 9,
+              "json_name": "waitToken"
+            },
+            {
+              "name": "remaining_nanos",
+              "number": 9,
+              "label": 1,
+              "type": 3,
+              "json_name": "remainingNanos"
+            },
+            {
+              "name": "method",
+              "number": 10,
+              "label": 1,
+              "type": 9,
+              "json_name": "method"
+            },
+            {
+              "name": "input",
+              "number": 11,
+              "label": 1,
+              "type": 12,
+              "json_name": "input"
+            },
+            {
+              "name": "capability",
+              "number": 12,
+              "label": 1,
+              "type": 12,
+              "json_name": "capability"
+            },
+            {
+              "name": "state",
+              "number": 13,
+              "label": 1,
+              "type": 12,
+              "json_name": "state"
+            }
+          ]
+        },
+        {
+          "name": "Call",
+          "field": [
+            {
+              "name": "capability",
+              "number": 1,
+              "label": 1,
+              "type": 12,
+              "json_name": "capability"
+            },
+            {
+              "name": "input",
+              "number": 2,
+              "label": 1,
+              "type": 12,
+              "json_name": "input"
+            }
+          ]
+        },
+        {
+          "name": "WorkerInfo",
+          "field": [
+            {
+              "name": "language",
+              "number": 1,
+              "label": 1,
+              "type": 9,
+              "json_name": "language"
+            },
+            {
+              "name": "version",
+              "number": 2,
+              "label": 1,
+              "type": 9,
+              "json_name": "version"
+            },
+            {
+              "name": "memory_bytes",
+              "number": 3,
+              "label": 1,
+              "type": 4,
+              "json_name": "memoryBytes"
+            }
+          ]
+        },
+        {
+          "name": "Result",
+          "field": [
+            {
+              "name": "worker",
+              "number": 3,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.worker.v1.WorkerInfo",
+              "json_name": "worker"
+            },
+            {
+              "name": "output",
+              "number": 1,
+              "label": 1,
+              "type": 12,
+              "oneof_index": 0,
+              "json_name": "output"
+            },
+            {
+              "name": "failure",
+              "number": 2,
+              "label": 1,
+              "type": 11,
+              "type_name": ".atomos.Error",
+              "oneof_index": 0,
+              "json_name": "failure"
+            }
+          ],
+          "oneof_decl": [
+            {
+              "name": "outcome"
+            }
+          ]
+        }
+      ],
+      "service": [
+        {
+          "name": "Worker",
+          "method": [
+            {
+              "name": "Dispatch",
+              "input_type": ".atomos.worker.v1.Turn",
+              "output_type": ".atomos.worker.v1.Result"
+            }
+          ]
+        },
+        {
+          "name": "Host",
+          "method": [
+            {
+              "name": "Invoke",
+              "input_type": ".atomos.worker.v1.Call",
+              "output_type": ".atomos.worker.v1.Result"
+            }
+          ]
+        }
+      ],
+      "options": {
+        "go_package": "github.com/hwangtou/go-atomos/v3/worker/v1;workerv1"
+      },
+      "syntax": "proto3"
+    }
+  ],
+  "headers": [
+    "atomos-protocol",
+    "atomos-contract"
+  ],
+  "protocol": 3
+}

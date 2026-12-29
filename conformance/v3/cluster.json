@@ -1,0 +1,1 @@
+{"cluster_id":"example","cosmos":"example","configuration_epoch":7,"protocol_min":3,"protocol_max":3,"required_capabilities":["rpc-contract-v1","wait-probe-v1","fenced-activation-v1","ownership-progress-v1","shard-ownership-v1"],"lifecycle_mode":"per-shard-strict","shard_count":4096,"shard_hash":"fnv1a64-element-nul-atom-mod","mutual_tls":true}

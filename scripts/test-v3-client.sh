@@ -10,9 +10,8 @@ go build -o "$client/protoc-gen-go-atomos" ./protoc-gen-go-atomos
 export PATH="$client:$PATH"
 cd "$client"
 go mod init example.org/client
-go mod edit -require=github.com/hwangtou/go-atomos/v3@v3.0.0-alpha.2 \
+go mod edit -require=github.com/hwangtou/go-atomos/v3@v3.0.0-beta.0 \
   -replace=github.com/hwangtou/go-atomos/v3="$root"
-cp "$root/go.sum" .
 mkdir api
 example=$root/examples/hello_world
 for src in api/hello.proto main.go greeter.go manager.go hello_test.go; do
@@ -21,4 +20,6 @@ for src in api/hello.proto main.go greeter.go manager.go hello_test.go; do
 done
 (cd api && protoc -I. -I"$root" --go_out=paths=source_relative:. \
   --go-atomos_out=paths=source_relative:. hello.proto)
-go test -count=1 -mod=mod ./...
+go list -deps -test -mod=mod ./... >/dev/null
+go build -mod=readonly ./...
+go test -count=1 -mod=readonly ./...
