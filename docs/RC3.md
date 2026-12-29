@@ -89,3 +89,9 @@ Use configured SSH aliases and the hosts' assigned private addresses. The comman
 Use `make test-published PUBLISHED_REVISION=<published-sha>` with an actual public revision. CI uses the pushed v3 SHA. Pull requests use the last known public fallback and exercise local changes through the separate consumer test. Test the exact tag again after publication.
 
 Set `ATOMOS_RELEASE_DIR` to an empty path outside the checkout and run `make package-release`. Verify `sha256sum -c SHA256SUMS` inside the resulting directory. The Linux archive includes toolchain metadata, the Git revision and Go build information for each tool. Check third-party notices before redistribution. Keep the source, binaries, logs and release decision together. Hold stable publication until the exact candidate has passed endurance, recovery, compatibility, load and deployment review.
+
+### Redistribution review
+
+Packaging requires Python 3.9 or newer. It verifies the module cache for both Go modules and includes THIRD_PARTY_NOTICES.txt in the Linux archive. This file collects the Go runtime license and the license, patent, author and notice texts from the module versions linked into the four executables. Preserve the project MIT license and these notices when redistributing the binaries. Check new dependencies and assets again when a tool or version changes.
+
+The 61476b5 Linux build linked 21 Go modules. The primary license files covered eight Apache 2.0, ten BSD three-clause and three MIT modules. The inventory also includes the YAML dependency’s libyaml license and the nested gRPC Gateway casing license. The Manager web assets ship from this repository. The optional Python and Rust workers and external databases are outside this binary package. Review any separately distributed images or worker packages on their own.

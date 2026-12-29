@@ -49,6 +49,7 @@ check postgres make test-postgres
 check resilience make test-resilience
 check hosts-package make prepare-physical-hosts
 check evidence python3 -B scripts/test_endurance.py
+check notices python3 -B scripts/test_release_notices.py
 export ATOMOS_CONCURRENCY_REPORT="$out/concurrency.json"
 check concurrency make test-sustained
 test -s "$ATOMOS_CONCURRENCY_REPORT"

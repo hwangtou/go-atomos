@@ -29,6 +29,8 @@ epoch=$(git show -s --format=%ct "$sha")
  pkg=$work/$name
  go build -o "$pkg/bin/" ./cmd/atomosctl ./cmd/atomos-vet ./protoc-gen-go-atomos
  (cd supervisor && go build -o "$pkg/bin/atomos-supervisor" .)
+ go mod verify
+ (cd supervisor && go mod verify)
  cp -R LICENSE README.md CHANGELOG.md docs conformance atomos.proto "$pkg/"
  printf '%s\n%s\n' "$version" "$sha" > "$pkg/VERSION"
  go version > "$pkg/TOOLCHAIN"
@@ -36,6 +38,7 @@ epoch=$(git show -s --format=%ct "$sha")
    test -x "$pkg/bin/$file"
    (cd "$pkg" && go version -m "bin/$file") >> "$pkg/BUILDINFO.txt"
  done
+ python3 -B scripts/release_notices.py "$pkg"
 )
 (
  cd "$work"

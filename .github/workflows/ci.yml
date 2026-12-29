@@ -173,8 +173,10 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: '1.26.x'
-      - name: Check the endurance verifier
-        run: python3 -B scripts/test_endurance.py
+      - name: Check endurance and package verification
+        run: |
+          python3 -B scripts/test_endurance.py
+          python3 -B scripts/test_release_notices.py
       - name: Exercise credential rotation and check Go advisories
         run: make test-security
       - name: Rehearse PostgreSQL restore on a private socket
