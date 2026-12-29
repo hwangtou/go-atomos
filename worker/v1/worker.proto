@@ -1,0 +1,41 @@
+syntax = "proto3";
+package atomos.worker.v1;
+option go_package = "github.com/hwangtou/go-atomos/v3/worker/v1;workerv1";
+import "atomos.proto";
+
+// Dispatch holds one mailbox turn. The RPC carries cancellation.
+// Identities are snapshots, never credentials. Only Host resolves the next hop.
+message Turn {
+  atomos.IDInfo actor = 1;
+  atomos.IDInfo caller = 2;
+  uint64 turn = 3;
+  uint64 parent_turn = 4;
+  string request_id = 5;
+  string parent_request_id = 6;
+  string trace_id = 7;
+  string wait_token = 8;
+  int64 remaining_nanos = 9;
+  string method = 10;
+  bytes input = 11;
+  bytes capability = 12;
+  // Optional read-only application snapshot for the current turn.
+  bytes state = 13;
+}
+message Call {
+  bytes capability = 1;
+  bytes input = 2;
+}
+message WorkerInfo {
+  string language = 1;
+  string version = 2;
+  uint64 memory_bytes = 3;
+}
+message Result {
+  WorkerInfo worker = 3;
+  oneof outcome {
+    bytes output = 1;
+    atomos.Error failure = 2;
+  }
+}
+service Worker { rpc Dispatch(Turn) returns (Result); }
+service Host { rpc Invoke(Call) returns (Result); }

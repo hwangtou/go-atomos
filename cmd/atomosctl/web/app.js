@@ -317,6 +317,7 @@ function inspect(i, n, a) {
   $("actor").textContent = a.Atom || a.Element;
   $("facts").replaceChildren();
   for (const [field, value] of Object.entries({
+    Runtime: n.RuntimeVersion || "Go",
     State: a.State,
     Instance: a.Instance,
     Queue: a.Queue,
@@ -337,6 +338,8 @@ function inspect(i, n, a) {
 async function loadData() {
   const seq = ++epoch;
   $("data").readOnly = true;
+  $("workerInfo").hidden = true;
+  $("workerProfile").textContent = "";
   $("data").value = "";
   $("save").disabled = true;
   $("reload").disabled = !active.a.Inspect;
@@ -348,6 +351,8 @@ async function loadData() {
   try {
     const v = await request(active.path);
     if (seq !== epoch) return;
+    $("workerInfo").hidden = !v.Profile;
+    $("workerProfile").textContent = v.Profile ? JSON.stringify(v.Profile, null, 2) : "";
     revision = v.Revision;
     $("data").value = v.Text;
     $("old").textContent = $("data").value;
@@ -388,6 +393,8 @@ $("apply").onclick = async () => {
       body: $("fresh").textContent,
     });
     if (seq !== epoch) return;
+    $("workerInfo").hidden = !v.Profile;
+    $("workerProfile").textContent = v.Profile ? JSON.stringify(v.Profile, null, 2) : "";
     revision = v.Revision;
     $("data").value = v.Text;
     $("old").textContent = $("data").value;
@@ -406,6 +413,8 @@ $("back").onclick = () => $("confirm").close();
 $("close").onclick = () => $("detail").close();
 $("detail").onclose = () => {
   epoch++;
+  $("workerInfo").hidden = true;
+  $("workerProfile").textContent = "";
   $("data").value = "";
   $("old").textContent = "";
   $("fresh").textContent = "";

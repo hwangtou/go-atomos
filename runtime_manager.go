@@ -21,6 +21,24 @@ import (
 	"github.com/hwangtou/go-atomos/v3/internal/monitor"
 )
 
+// RuntimeProfile describes the implementation, resource sample and state schema.
+type RuntimeProfile = monitor.Profile
+
+// RuntimeDescriber optionally adds metadata to an authorized inspection.
+// Called on the actor mailbox. Return only public, bounded metadata.
+type RuntimeDescriber interface {
+	DescribeRuntime() RuntimeProfile
+}
+
+// ManagerAddress returns the actual listener address, or empty when disabled.
+// Read it after startup and before stopping the process.
+func (p *CosmosProcess) ManagerAddress() string {
+	if p.debugServer == nil {
+		return ""
+	}
+	return p.debugServer.addr()
+}
+
 // RuntimeInspector opts an atom or element into authenticated live inspection.
 // Return a redacted, deterministic JSON view. This runs on the actor mailbox.
 type RuntimeInspector interface {
@@ -81,7 +99,7 @@ func (ds *debugServer) runtimeSnapshot() monitor.Node {
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
 	ready := p.Readiness()
-	n := monitor.Node{Readiness: ready, Cosmos: id.Cosmos, Node: id.Node, Startup: fmt.Sprintf("%x", p.startupID), State: ds.processStateSnapshot().String(), Healthy: ready.Serving, UptimeSec: int64(time.Since(ds.started).Seconds()), Goroutines: runtime.NumGoroutine(), HeapBytes: m.HeapAlloc, Cycles: p.history.cycles.Load(), Timeouts: p.history.timeouts.Load()}
+	n := monitor.Node{RuntimeVersion: runtime.Version(), Readiness: ready, Cosmos: id.Cosmos, Node: id.Node, Startup: fmt.Sprintf("%x", p.startupID), State: ds.processStateSnapshot().String(), Healthy: ready.Serving, UptimeSec: int64(time.Since(ds.started).Seconds()), Goroutines: runtime.NumGoroutine(), HeapBytes: m.HeapAlloc, Cycles: p.history.cycles.Load(), Timeouts: p.history.timeouts.Load()}
 	p.cluster.remoteMutex.RLock()
 	for peer := range p.cluster.remoteCosmos {
 		if peer != id.Node {
@@ -201,7 +219,19 @@ func (a *BaseAtomos) manage(req *managerRequest) {
 		}
 		// Include the activation, every business turn, and the visible state.
 		rev := fmt.Sprintf("%x-%x-%x-%x", a.process.startupID, a.instanceID, a.turn.Load(), sha256.Sum256(data))
-		return monitor.View{Data: append(json.RawMessage(nil), data...), Revision: rev, Editable: editable && len(a.process.local.runnable.editors) > 0}, true
+		view := monitor.View{Data: append(json.RawMessage(nil), data...), Revision: rev, Editable: editable && len(a.process.local.runnable.editors) > 0}
+		if d, ok := a.instance.(RuntimeDescriber); ok {
+			profile := d.DescribeRuntime()
+			// Detach mutable maps and slices before leaving the mailbox.
+			raw, err := json.Marshal(profile)
+			if err != nil || len(raw) > 64<<10 || json.Unmarshal(raw, &view.Profile) != nil {
+				return monitor.View{}, false
+			}
+			if !view.Editable {
+				view.Profile.Editable = nil
+			}
+		}
+		return view, true
 	}
 	view, ok := inspect()
 	if !ok {

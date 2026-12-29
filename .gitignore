@@ -17,3 +17,5 @@ protoc-gen-go-atomos/protoc-gen-go-atomos
 
 # Compiled vet analyzer binary (make build-vet)
 cmd/atomos-vet/atomos-vet
+
+/worker/rust/target/

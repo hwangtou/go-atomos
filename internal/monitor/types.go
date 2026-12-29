@@ -14,6 +14,7 @@ type Readiness struct {
 
 // Node is a point-in-time runtime inventory.
 type Node struct {
+	RuntimeVersion               string
 	Managed, Administer          bool
 	Directory                    []DirectoryEntry
 	Shards                       []ShardStatus
@@ -60,6 +61,7 @@ type Event struct {
 
 // View carries only the state the application intentionally exposes.
 type View struct {
+	Profile  *Profile `json:"Profile,omitempty"`
 	Revision string
 	Data     json.RawMessage
 	Editable bool
@@ -82,4 +84,14 @@ type ShardStatus struct {
 type Change struct {
 	ID, Operator, Source, Target, Phase, Failure, Updated string
 	Shard                                                 uint32
+}
+
+// Profile describes one opted-in handler and its application-visible state.
+type Profile struct {
+	Language, Version, Persistence string
+	Healthy                        bool
+	MemoryBytes                    uint64
+	Visible, Editable              []string
+	Constraints                    map[string]string
+	Schema                         json.RawMessage
 }

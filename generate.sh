@@ -12,8 +12,8 @@ test "$(protoc-gen-go-grpc --version)" = "protoc-gen-go-grpc 1.4.0" || {
   echo 'Install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.4.0' >&2
   exit 1
 }
-protoc -I. --go_out=. --go_opt=paths=source_relative atomos.proto wait_probe.proto call_control.proto
-protoc -I. --go-grpc_out=paths=source_relative:. call_control.proto
+protoc -I. --go_out=. --go_opt=paths=source_relative atomos.proto wait_probe.proto call_control.proto worker/v1/worker.proto
+protoc -I. --go-grpc_out=paths=source_relative:. call_control.proto worker/v1/worker.proto
 go build -o "$out/protoc-gen-go-atomos" ./protoc-gen-go-atomos
 export PATH="$out:$PATH"
 fixture='Mfor_test.proto=github.com/hwangtou/go-atomos/v3;atomos'

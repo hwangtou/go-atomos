@@ -344,6 +344,7 @@ func (f *fleet) console(key string) http.Handler {
 			Revision string
 			Editable bool
 			Text     string
-		}{v.Revision, v.Editable, dataText.String()})
+			Profile  *monitor.Profile
+		}{v.Revision, v.Editable, dataText.String(), v.Profile})
 	})
 }
