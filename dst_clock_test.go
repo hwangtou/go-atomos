@@ -204,3 +204,51 @@ func TestDST_DelayedTasks(t *testing.T) {
 		}
 	}
 }
+
+func TestDST_CompletedMessagesDisarmTimeoutTracer(t *testing.T) {
+	f := newDSTFixture()
+	events := make(chan string, 2)
+	r := f.runnable().SetMessageTimeoutTracer(true, 2*time.Second).SetMessageTimeoutHook(func(_ *atomos.IDInfo, _ time.Duration, method string, _ proto.Message) { events <- method })
+	p := atomostest.Run(t, r)
+	var release sync.Once
+	unblock := func() { release.Do(func() { close(f.release) }) }
+	t.Cleanup(unblock)
+	element, err := p.Self().CosmosGetElementID("dstElement")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := f.clock.PendingTimers()
+	for i := 0; i < 1000; i++ {
+		if _, err = element.SyncMessagingByName(p.Self(), "Respond", &atomos.Config{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := f.clock.PendingTimers() - before; got != 0 {
+		t.Fatalf("%d timeout timers retained by 1000 completed messages", got)
+	}
+	if err = element.AsyncMessagingByName(p.Self(), "Block", &atomos.Config{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	<-f.entered
+	f.clock.Advance(2*time.Second - time.Nanosecond)
+	if len(events) != 0 {
+		t.Fatal("timeout fired early")
+	}
+	f.clock.Advance(time.Nanosecond)
+	select {
+	case method := <-events:
+		if method != "Block" {
+			t.Fatal(method)
+		}
+	default:
+		t.Fatal("slow handler was not reported")
+	}
+	unblock()
+	if _, err = element.SyncMessagingByName(p.Self(), "Respond", &atomos.Config{}); err != nil {
+		t.Fatal(err)
+	}
+	f.clock.Advance(5 * time.Second)
+	if len(events) != 0 || f.clock.PendingTimers() != before {
+		t.Fatal("late timeout after completion")
+	}
+}

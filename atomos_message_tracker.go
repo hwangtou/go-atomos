@@ -15,6 +15,9 @@ import (
 
 type atomosMessageTracker struct {
 	counter int64
+	// Owned by the mailbox under its mutex. The callback only reads
+	// counter, so a racing expiry never touches the next turn's timer.
+	timeout Timer
 
 	spawningAt, spawnAt   time.Time
 	stoppingAt, stoppedAt time.Time
@@ -111,7 +114,7 @@ func (t *atomosMessageTracker) set(message string, info *IDInfo, process *Cosmos
 
 	counter := atomic.AddInt64(&t.counter, 1)
 	if process.messageTimeoutTracer {
-		process.getClock().AfterFunc(process.messageTimeoutDefault, func() {
+		t.timeout = process.getClock().AfterFunc(process.messageTimeoutDefault, func() {
 			if atomic.LoadInt64(&t.counter) == counter {
 				defer func() {
 					if r := recover(); r != nil {
@@ -127,6 +130,15 @@ func (t *atomosMessageTracker) set(message string, info *IDInfo, process *Cosmos
 
 // unset sets the message handling info and end time.
 func (t *atomosMessageTracker) unset(message string) {
+	// Invalidate first: Stop may lose to an already scheduled callback.
+	// Letting every completed turn expire retains its argument and wakes
+	// a goroutine for each old timer, even when all handlers are fast.
+	atomic.AddInt64(&t.counter, 1)
+	if t.timeout != nil {
+		t.timeout.Stop()
+		t.timeout = nil
+	}
+
 	m := t.messages[message]
 	m.LastEnd = time.Now()
 	d := m.LastEnd.Sub(m.LastBegin)
@@ -142,8 +154,6 @@ func (t *atomosMessageTracker) unset(message string) {
 	m.Handling = false
 	t.messages[message] = m
 	t.current = ""
-
-	atomic.AddInt64(&t.counter, 1)
 }
 
 // stopping sets the stopping time.
