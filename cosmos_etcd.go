@@ -25,15 +25,15 @@ const (
 )
 
 const (
-	etcdClusterServerCertKey = "cluster_server_cert"
-	etcdClusterServerKeyKey  = "cluster_server_key"
+	etcdClusterServerCertKey = "/atomos/v3/tls/cluster_server_cert"
+	etcdClusterServerKeyKey  = "/atomos/v3/tls/cluster_server_key"
 
-	etcdClusterClientCertKey = "cluster_client_cert"
-	etcdClusterClientKeyKey  = "cluster_client_key"
+	etcdClusterClientCertKey = "/atomos/v3/tls/cluster_client_cert"
+	etcdClusterClientKeyKey  = "/atomos/v3/tls/cluster_client_key"
 )
 
 const (
-	etcdCosmosName = "/cosmos"
+	etcdCosmosName = "/atomos/v3/cosmos"
 	etcdNodeName   = "/node"
 	etcdVerName    = "/version"
 )
@@ -727,10 +727,16 @@ func (p *CosmosProcess) etcdUpdateClusterVersionNodeInfo(nodeName string, versio
 	p.local.coreLog().coreInfo("etcd: Update cluster version info. node=(%s),version=(%s)", nodeName, versionKey)
 	info := &CosmosNodeVersionInfo{}
 	if er := json.Unmarshal(value, info); er != nil {
+		p.etcdDeleteClusterVersionNodeInfo(nodeName, versionKey)
 		p.etcdErrorHandler(NewErrorf(ErrCodeStorageDataCorrupted, "etcd: Update cluster version info, got invalid cluster info value. node=(%s),version=(%s),err=(%v)", nodeName, versionKey, er).AddStack(nil))
 		return
 	}
 
+	if !p.compatibleRegistration(nodeName, info) {
+		p.etcdDeleteClusterVersionNodeInfo(nodeName, versionKey)
+		p.local.coreLog().coreError("etcd: incompatible registration for %s/%s", nodeName, versionKey)
+		return
+	}
 	// Update the remote
 	hasOld, remote := func(info *CosmosNodeVersionInfo) (hasOld bool, r *CosmosRemote) {
 		p.cluster.remoteMutex.Lock()
@@ -768,6 +774,8 @@ func (p *CosmosProcess) etcdDeleteClusterVersionNodeInfo(nodeName, versionKey st
 // etcdNodeVersion etcd节点版本信息
 func (p *CosmosProcess) etcdNodeVersion(nodeName string, version int64, info *CosmosNodeVersionInfo) (string, string, *Error) {
 	key := etcdCosmosNodeVersionURI(p.local.runnable.config.Cosmos, nodeName, version)
+	info.ProtocolVersion = clusterProtocolVersion
+	info.ClusterContract = p.cluster.contractHash
 	infoBuf, er := json.Marshal(info)
 	if er != nil {
 		return "", "", NewErrorf(ErrCodeStorageSerializationFailed, "etcd: Failed to marshal cluster version info. err=(%s)", er).AddStack(nil)

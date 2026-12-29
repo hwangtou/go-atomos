@@ -24,8 +24,8 @@ func TestEtcdDrain_StateBroadcastAndWatch(t *testing.T) {
 	cosmosName := "etcd_drain_cosmos"
 	nodeName := "etcd_drain_node"
 
-	// 模拟节点 A 写入版本信息：key = /cosmos/{c}/node/{n}/version/{v}, value = Started
-	keyPrefix := etcdCosmosNodeWatchAllURI(cosmosName) // /cosmos/{c}/node/
+	// 模拟节点 A 写入版本信息：key = /atomos/v3/cosmos/{c}/node/{n}/version/{v}, value = Started
+	keyPrefix := etcdCosmosNodeWatchAllURI(cosmosName) // /atomos/v3/cosmos/{c}/node/
 	versionKey := etcdCosmosNodeVersionURI(cosmosName, nodeName, 1000)
 
 	// Step 1: 节点 A 注册为 Started
@@ -44,7 +44,7 @@ func TestEtcdDrain_StateBroadcastAndWatch(t *testing.T) {
 	writeNodeInfo(t, cli, versionKey, infoStarted)
 
 	// 同时写 lock key，使 refresh() 能通过 lock.Current 找到这个版本并 enable。
-	// lock key = /cosmos/{c}/node/{n}/version/ （无 version 后缀），value = CosmosNodeVersionLock
+	// lock key = /atomos/v3/cosmos/{c}/node/{n}/version/ （无 version 后缀），value = CosmosNodeVersionLock
 	lockKey := etcdCosmosNodeLockURI(cosmosName, nodeName)
 	writeLockInfo(t, cli, lockKey, &CosmosNodeVersionLock{
 		Current:  1000,
@@ -55,6 +55,7 @@ func TestEtcdDrain_StateBroadcastAndWatch(t *testing.T) {
 	// Step 2: 节点 B 初始化 watch，感知 A
 	// 用 newTestCosmosProcessAsClusterNode（带 runnable，watchCluster 依赖 runnable.config.Cosmos）
 	p := newTestCosmosProcessAsClusterNode(t, cosmosName, "etcd_drain_self")
+	p.cluster.contractHash = "watch-test-contract"
 	if err := p.watchCluster(cli); err != nil {
 		t.Fatalf("watchCluster failed: %v", err)
 	}
@@ -120,6 +121,8 @@ func TestEtcdDrain_StateBroadcastAndWatch(t *testing.T) {
 // Uses JSON (not proto) to match cosmos_etcd.go's etcdNodeVersion serialization.
 func writeNodeInfo(t *testing.T, cli EtcdClient, key string, info *CosmosNodeVersionInfo) {
 	t.Helper()
+	info.ProtocolVersion = clusterProtocolVersion
+	info.ClusterContract = "watch-test-contract"
 	buf, er := json.Marshal(info)
 	if er != nil {
 		t.Fatalf("writeNodeInfo marshal: %v", er)

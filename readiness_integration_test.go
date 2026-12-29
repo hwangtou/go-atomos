@@ -4,7 +4,9 @@ package atomos
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -117,6 +119,18 @@ func TestOwnershipReadinessStallAndCompaction(t *testing.T) {
 	r := p.Readiness()
 	if !r.Live || r.Serving || r.Placement || p.IsHealthy() || !p.EtcdClusterHealthy() || len(r.Reasons) != 1 || r.Reasons[0] != "ownership_watch_stale" || r.WatchRevision == "" || r.WatchAgeMS < ownerProgressLimit.Milliseconds() {
 		t.Fatalf("stalled watch: %+v", r)
+	}
+	ds := &debugServer{process: p, started: time.Now()}
+	for path, expected := range map[string]int{"/livez": 200, "/readyz": 503, "/placementz": 503} {
+		w := httptest.NewRecorder()
+		ds.handleReadiness(w, httptest.NewRequest("GET", path, nil))
+		var observed ClusterReadiness
+		if err := json.Unmarshal(w.Body.Bytes(), &observed); err != nil || w.Code != expected || observed.Serving || observed.WatchRevision != r.WatchRevision || len(observed.Reasons) == 0 || observed.Reasons[0] != "ownership_watch_stale" {
+			t.Fatalf("%s: HTTP %d %s", path, w.Code, w.Body)
+		}
+	}
+	if n := ds.runtimeSnapshot(); n.Healthy || n.Readiness.Placement || n.Readiness.WatchRevision != r.WatchRevision {
+		t.Fatalf("runtime snapshot readiness: %+v", n.Readiness)
 	}
 	if _, err = id.Greeting(p.local, &ForTestGreetingI{Mode: 1}); !errors.Is(err, ErrOwnershipNotReady) {
 		t.Fatalf("delivery: %v", err)

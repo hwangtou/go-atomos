@@ -252,7 +252,7 @@ func (a *BaseRemote) PushSyncMessage(from ID, name string, in proto.Message, ext
 // args only when needed (local calls construct CosmosArgs without a chain).
 func withWaitChain(args *CosmosArgs, chain []string) *CosmosArgs {
 	if args == nil {
-		args = &CosmosArgs{}
+		args = &CosmosArgs{ProtocolVersion: clusterProtocolVersion}
 	}
 	args.WaitChain = chain
 	return args

@@ -111,16 +111,44 @@ can invalidate a revision. After an HTTP 412, reload and reconcile the new
 state. After a timeout or disconnect, inspect before retrying. A queued
 request can be removed, but an executing change may have taken effect.
 
+## Reading node readiness
+
+Use `atomosctl list`, `watch` or the **Nodes** tab for liveness, serving and
+placement. A draining node can serve existing actors while refusing new
+placements. A strict node with a stalled ownership watch stays live and
+closes both serving and placement. Check the reason codes before restarting
+or transferring an actor.
+
+| Reason | Operator check |
+|---|---|
+| `not_running` | Check process startup or shutdown. |
+| `draining` | Let existing work finish and place new actors elsewhere. |
+| `membership_unhealthy` | Verify etcd registration and discovery connectivity. |
+| `lease_unconfirmed` | Confirm lease renewal or re-registration. |
+| `ownership_watch_stale` | Check stream progress and wait for resynchronization. |
+
+The node's `Readiness.WatchRevision` is a decimal string. `WatchAgeMS` measures
+the age of the last verified ownership sample. A quiet cluster can confirm the
+same revision repeatedly. Standalone and legacy nodes have no ownership
+watch. See [cluster recovery](CLUSTER_ALPHA1.md) for the admission bounds.
+
 ## HTTP and monitoring reference
 
 | Endpoint | Result |
 |---|---|
+| GET /livez | Running process |
+| GET /readyz | Readiness for current actors |
+| GET /placementz | Readiness to accept new actors |
+| GET /healthz | Plain text compatibility check for serving health |
 | GET /runtime | Node health, uptime, heap, goroutines, peers, actors, queues, pending callbacks, waits and recent events |
 | GET /debug/atomos/waits | Active tracked dependencies |
 | GET /debug/atomos/deadlocks | Last 64 cycle, timeout and watchdog events on this process |
 | GET /debug/atomos/slow-handlers | Actors busy for at least one second |
 | GET /actor?element=Greeter&atom=world | Opt-in JSON view and quoted ETag |
 | PUT /actor?element=Greeter&atom=world | Replace the view and return a fresh snapshot |
+
+Each readiness probe returns the same JSON readiness object with status 200
+or 503 for the requested dimension. The legacy `/healthz` follows `IsHealthy()`.
 
 Send `Authorization: Bearer <debug token>`. Actor state requires a configured
 token even on loopback. PUT also requires `X-Atomos-Editor`, a quoted

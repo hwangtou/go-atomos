@@ -588,7 +588,7 @@ func (c *cosmosRemoteVersion) check() bool {
 
 	var er error
 	var client *grpc.ClientConn
-	dialOptions := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
+	dialOptions := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithChainUnaryInterceptor(c.process.contractClient)}
 	if c.process.cluster.grpcDialOption != nil {
 		dialOptions[0] = *c.process.cluster.grpcDialOption
 	}

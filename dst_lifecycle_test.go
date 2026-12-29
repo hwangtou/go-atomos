@@ -268,8 +268,8 @@ func TestDST_LeaseExpiryFencesOldOwner(t *testing.T) {
 	fixture.client.InjectError(memoryetcd.MemoryEtcdGrant, nil)
 	fixture.advanceUntil(t, etcdRegistrationBackoff, func() bool {
 		_, healthy := fixture.process.lifecycle.currentLease()
-		return healthy
-	}, "process did not re-register after healing Grant")
+		return healthy && fixture.process.lifecycle.watchReady()
+	}, "process did not re-register and synchronize ownership after healing Grant")
 	replacement, processErr := newCosmosProcess("dstLeaseExpiry", "nodeB", &reproLogger{})
 	if processErr != nil {
 		t.Fatalf("new replacement process: %v", processErr)

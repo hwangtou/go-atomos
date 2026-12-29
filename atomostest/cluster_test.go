@@ -60,6 +60,7 @@ func clusterRunnable(node string) *atomos.CosmosRunnable {
 	impl.AtomHandlers = map[string]atomos.MessageHandler{"Ping": ping}
 
 	return (&atomos.CosmosRunnable{}).
+		SetLifecycleMode(atomos.LifecycleModeLegacyUnsafe).
 		SetMainScript(&noopScript{}).
 		AddElementImplementationWithSpawn(impl)
 }

@@ -1337,6 +1337,7 @@ func createExtForCosmosArgs(arg *CosmosArgs) []ArgsForBaseAtomos {
 
 func (h *baseAtomosHelper) getRemoteArg() *CosmosArgs {
 	return &CosmosArgs{
+		ProtocolVersion:         clusterProtocolVersion,
 		Types:                   h.fields,
 		BaseAtomosTimeoutInNano: h.timeout.Nanoseconds(),
 		BaseAtomosAppendToHead:  h.appendToHead,

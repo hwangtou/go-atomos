@@ -49,11 +49,11 @@ func TestMemoryEtcdStrictProcessSharedClient(t *testing.T) {
 		t.Fatalf("Stop with injected MemoryEtcd: %v", err)
 	}
 
-	rsp, err := client.Get(context.Background(), "/cosmos/memoryEtcdStrict/node/nodeA/", clientv3.WithPrefix())
+	rsp, err := client.Get(context.Background(), "/atomos/v3/cosmos/memoryEtcdStrict/node/nodeA/", clientv3.WithPrefix())
 	if err != nil {
 		t.Fatalf("injected MemoryEtcd was closed by Stop: %v", err)
 	}
-	if len(rsp.Kvs) != 1 || string(rsp.Kvs[0].Key) != "/cosmos/memoryEtcdStrict/node/nodeA/version/" {
+	if len(rsp.Kvs) != 1 || string(rsp.Kvs[0].Key) != "/atomos/v3/cosmos/memoryEtcdStrict/node/nodeA/version/" {
 		t.Fatalf("Stop left unexpected node keys: %v", rsp.Kvs)
 	}
 

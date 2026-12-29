@@ -11,7 +11,8 @@
 - **已实施阶段**：本地生命周期、受控协议、ownership/fencing、operation 恢复、Takeover、Drain 和 shard。
 - **待完成**：随机调度搜索、真实 TCP 故障矩阵、旧新节点混部验证、高规模容量测试及独立文档中的 WAL/outbox 等后续工作。
 
-默认 `LifecycleModeLegacyUnsafe` 保留兼容行为；下述分布式保证需要显式启用
+单机模式默认使用 `LifecycleModeLegacyUnsafe`。集群节点必须显式调用 `SetLifecycleMode` 并通过
+[集群协议检查](CLUSTER_ALPHA1.md)。下述分布式保证需要启用
 `LifecycleModePerAtomStrict` 或 `LifecycleModePerShardStrict`，并配置 etcd。
 
 ## 一、结论与目标

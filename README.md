@@ -18,7 +18,9 @@ can stand alone or join an etcd-backed multi-node cluster.
   gRPC, version-based hot upgrade and gradual drain (`DESIGN_DRAIN_GRADUAL.md`).
   Production RPC requires mTLS certificates with per-node Atomos identities;
   remote node management uses a separate administrator allowlist. See
-  [docs/SECURITY.md](docs/SECURITY.md).
+  [docs/SECURITY.md](docs/SECURITY.md). Clustered nodes must call
+  `SetLifecycleMode` explicitly. Read the [v3 cutover and recovery guide](docs/CLUSTER_ALPHA1.md)
+  before upgrading a cluster.
 - **Lifecycle safety** — `IDTracker` reference counting with `Release` /
   `WithID` / `WithRebind`, enforced by the bundled `atomos-vet` analyzers.
 - **Task scheduling** — deferred, timed and crontab tasks plus named serial
@@ -34,7 +36,8 @@ can stand alone or join an etcd-backed multi-node cluster.
 - **Debug server** — an opt-in HTTP endpoint (`WithDebugServer("127.0.0.1:9099")`
   or the `_debug_server` customize key) serving `/elements` (element & atom
   inventory, mailbox depths, idle times, sync wait graph), `/metrics`
-  (Prometheus text format), `/healthz`, and `/debug/pprof/*`. Listeners default
+  (Prometheus text format), `/livez`, `/readyz`, `/placementz`, `/healthz`,
+  and `/debug/pprof/*`. Listeners default
   to loopback-only operation; a non-loopback address requires HTTPS configured
   with `_debug_server_cert`/`_debug_server_key` plus `_debug_server_token`, or
   the server is logged and disabled. Whenever that token is set, every endpoint

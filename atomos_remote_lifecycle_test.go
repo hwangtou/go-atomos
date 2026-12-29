@@ -21,6 +21,7 @@ func TestLifecycleProtoCompatibility(t *testing.T) {
 		{(&IDInfo{}).ProtoReflect(), "shard_id", 11},
 		{(&Error{}).ProtoReflect(), "operation_id", 6},
 		{(&CosmosNodeVersionInfo{}).ProtoReflect(), "protocol_version", 7},
+		{(&CosmosNodeVersionInfo{}).ProtoReflect(), "cluster_contract", 8},
 		{(&CosmosArgs{}).ProtoReflect(), "protocol_version", 6},
 	}
 	for _, field := range fields {

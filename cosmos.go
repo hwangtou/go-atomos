@@ -110,6 +110,10 @@ type CosmosRunnable struct {
 	syncDeadlockDebug      *bool
 	syncCallDefaultTimeout time.Duration
 	lifecycleMode          LifecycleMode
+	lifecycleModeSet       bool
+	clusterID              string
+	clusterEpoch           uint64
+	clusterIdentitySet     bool
 	lifecycleShardCount    int
 	lifecycleShardCountSet bool
 }
@@ -129,8 +133,17 @@ func (r *CosmosRunnable) Check() error {
 	if r.implements == nil {
 		r.implements = map[string]*ElementImplementation{}
 	}
-	if r.lifecycleShardCountSet && r.lifecycleShardCount <= 0 {
-		return NewError(ErrCodeCosmosConfigInvalid, "Runnable: lifecycle shard count must be positive").AddStack(nil)
+	if cfg := r.config.EnableCluster; cfg != nil && cfg.Enable && !r.lifecycleModeSet {
+		return NewError(ErrCodeCosmosConfigInvalid, "Runnable: clustered nodes must call SetLifecycleMode explicitly")
+	}
+	if r.lifecycleMode != LifecycleModeLegacyUnsafe && !lifecycleStrictMode(r.lifecycleMode) {
+		return NewError(ErrCodeCosmosConfigInvalid, "Runnable: unknown lifecycle mode")
+	}
+	if r.clusterIdentitySet && (!checkCosmosName(r.clusterID) || r.clusterEpoch == 0) {
+		return NewError(ErrCodeCosmosConfigInvalid, "Runnable: cluster identity requires a valid ID and positive epoch")
+	}
+	if r.lifecycleShardCountSet && (r.lifecycleShardCount <= 0 || uint64(r.lifecycleShardCount) > uint64(^uint32(0))) {
+		return NewError(ErrCodeCosmosConfigInvalid, "Runnable: lifecycle shard count must be a positive uint32").AddStack(nil)
 	}
 	// MainScript
 	if r.mainScript == nil {
@@ -224,10 +237,19 @@ func (r *CosmosRunnable) SetGRPCTransport(transport GRPCTransport) *CosmosRunnab
 	return r
 }
 
+// SetClusterIdentity sets the deployment identifier and configuration epoch.
+// The defaults are the Cosmos name and epoch 1. Changing either requires a
+// coordinated migration with the existing deployment stopped.
+func (r *CosmosRunnable) SetClusterIdentity(id string, epoch uint64) *CosmosRunnable {
+	r.clusterID, r.clusterEpoch, r.clusterIdentitySet = id, epoch, true
+	return r
+}
+
 // SetLifecycleMode configures the lifecycle guarantees for the process.
-// LifecycleModeLegacyUnsafe is the default. PerAtomStrict and PerShardStrict
+// Clustered nodes must call this explicitly. PerAtomStrict and PerShardStrict
 // require etcd and route ordinary Spawn/Get/Kill through controlled lifecycle.
 func (r *CosmosRunnable) SetLifecycleMode(mode LifecycleMode) *CosmosRunnable {
+	r.lifecycleModeSet = true
 	r.lifecycleMode = mode
 	return r
 }

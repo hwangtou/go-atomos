@@ -45,6 +45,7 @@ func newWatchProcess(t *testing.T, cosmos, node string) (*CosmosProcess, *reproL
 // startWatch starts watchCluster and cancels it when the test ends.
 func startWatch(t *testing.T, p *CosmosProcess, cli EtcdClient) {
 	t.Helper()
+	p.cluster.contractHash = "watch-test-contract"
 	if err := p.watchCluster(cli); err != nil {
 		t.Fatalf("watchCluster failed: %v", err)
 	}
@@ -163,6 +164,8 @@ func Test_etcdWatch_NodeDeathByLeaseExpiryRemovesRemoteVersion(t *testing.T) {
 		Elements:  map[string]*IDInfo{},
 		StartupId: 111,
 	}
+	info.ProtocolVersion = clusterProtocolVersion
+	info.ClusterContract = "watch-test-contract"
 	buf, er := json.Marshal(info)
 	if er != nil {
 		t.Fatalf("marshal info: %v", er)
@@ -380,6 +383,7 @@ func Test_etcdWatch_RebuildReconcilesMissedDeleteAndCancelExits(t *testing.T) {
 
 	// The DELETE happened while no watch existed. The next snapshot must remove
 	// the stale cache entry and subscribe after that snapshot's revision.
+	p.cluster.contractHash = "watch-test-contract"
 	if err := p.watchCluster(ee.client); err != nil {
 		t.Fatal(err)
 	}

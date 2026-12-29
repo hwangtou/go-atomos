@@ -21,7 +21,7 @@ func TestFleet(t *testing.T) {
 		}
 		switch r.URL.Path {
 		case "/runtime":
-			io.WriteString(w, `{"Node":"n1","Actors":[{"Atom":"a","Edit":true}]}`)
+			io.WriteString(w, `{"Node":"n1","Readiness":{"Live":true,"Reasons":["ownership_watch_stale"],"WatchAgeMS":4100,"WatchRevision":"9007199254740993"},"Actors":[{"Atom":"a","Edit":true}]}`)
 		case "/actor":
 			if r.URL.Query().Get("element") != "E" || r.URL.Query().Get("atom") != "a" {
 				t.Error("actor path")
@@ -35,6 +35,15 @@ func TestFleet(t *testing.T) {
 		}
 	}))
 	defer node.Close()
+	var output strings.Builder
+	if code := managerCLI([]string{"list", node.URL}, &output, &output); code != 0 {
+		t.Fatalf("list failed: %s", output.String())
+	}
+	for _, field := range []string{"live=true serving=false placement=false", "ownership_watch_stale", "9007199254740993", "4100ms"} {
+		if !strings.Contains(output.String(), field) {
+			t.Fatalf("missing %q in %s", field, output.String())
+		}
+	}
 	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, node.URL+"/runtime", 302) }))
 	defer down.Close()
 	f, e := newFleet(node.URL + "," + down.URL)

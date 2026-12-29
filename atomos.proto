@@ -220,6 +220,8 @@ message CosmosNodeVersionInfo {
   // version registration.
   uint64 startup_id = 6;
   uint32 protocol_version = 7;
+  // SHA-256 of the canonical cluster manifest shared by all members.
+  string cluster_contract = 8;
 }
 
 enum ClusterNodeState {

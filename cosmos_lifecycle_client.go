@@ -139,7 +139,7 @@ func helperRemoteArgs(args []ArgsForBaseAtomos) *CosmosArgs {
 		}
 	}
 	if len(remote) == 0 {
-		return nil
+		return &CosmosArgs{ProtocolVersion: clusterProtocolVersion}
 	}
 	return createBaseAtomosHelper(BaseAtomosMailSync, remote).getRemoteArg()
 }

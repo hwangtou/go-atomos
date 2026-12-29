@@ -111,7 +111,8 @@ type CosmosProcess struct {
 	rpcMetrics *rpcMetrics
 
 	cluster struct {
-		enable bool
+		enable       bool
+		contractHash string
 		// ETCD
 		etcdClient      EtcdClient
 		etcdClientOwned bool
@@ -1128,18 +1129,12 @@ func (p *CosmosProcess) prepareClusterLocalNode(endpoints []string, nodeName str
 		cli = NewEtcdClientV3(raw)
 		p.cluster.etcdClientOwned = true
 	}
-	p.cluster.etcdClient = cli
-	p.cluster.etcdInfoCh = make(chan etcdInfoUpdate, 1)
-
-	// 检查etcd中同一个cosmos的node有多少个version。因为version是用于热更的设计，而不是为了支持多个版本，所以集群同时只应该有不超过两个version。
-	// 当检查到当前cosmos的node已经有两个version，且两个version都不是自己时，应该主动退出。
-	// Check how many versions of the node of the same cosmos are in etcd. Because the version is designed for hot updates, not to support multiple versions, there should be no more than two versions in the cluster at the same time.
-	// When it is found that the current cosmos node already has two versions, and neither of the two versions is itself, it should actively exit.
-	// Key and prefix to be used in conditions
-	if err := p.etcdStartUpTryLockingVersionNodeLock(cli, nodeName, p.cluster.etcdVersion); err != nil {
-		return err.AddStack(p.local)
-	}
-
+	// An invalid identity or manifest must leave no version key to clean up.
+	defer func() {
+		if p.cluster.etcdClientOwned && p.cluster.etcdClient == nil {
+			_ = cli.Close()
+		}
+	}()
 	var isTLS bool
 	var serverOption *grpc.ServerOption
 	var dialOption *grpc.DialOption
@@ -1171,6 +1166,21 @@ func (p *CosmosProcess) prepareClusterLocalNode(endpoints []string, nodeName str
 		}
 	} else if p.cluster.allowInsecure {
 		ip = "127.0.0.1"
+	}
+
+	if err := p.joinContract(cli); err != nil {
+		return err.AddStack(p.local)
+	}
+	p.cluster.etcdClient = cli
+	p.cluster.etcdInfoCh = make(chan etcdInfoUpdate, 1)
+
+	// 检查etcd中同一个cosmos的node有多少个version。因为version是用于热更的设计，而不是为了支持多个版本，所以集群同时只应该有不超过两个version。
+	// 当检查到当前cosmos的node已经有两个version，且两个version都不是自己时，应该主动退出。
+	// Check how many versions of the node of the same cosmos are in etcd. Because the version is designed for hot updates, not to support multiple versions, there should be no more than two versions in the cluster at the same time.
+	// When it is found that the current cosmos node already has two versions, and neither of the two versions is itself, it should actively exit.
+	// Key and prefix to be used in conditions
+	if err := p.etcdStartUpTryLockingVersionNodeLock(cli, nodeName, p.cluster.etcdVersion); err != nil {
+		return err.AddStack(p.local)
 	}
 
 	// Try to get an available port in optionals port list for gRPC server listening.
@@ -1210,7 +1220,7 @@ func (p *CosmosProcess) prepareClusterLocalNode(endpoints []string, nodeName str
 			grpc.MaxConcurrentStreams(grpcServerMaxConcurrentStreams),
 		}
 		opts := []grpc.ServerOption{
-			grpc.ChainUnaryInterceptor(p.recoveryMiddleware(), p.authenticationMiddleware()),
+			grpc.ChainUnaryInterceptor(p.recoveryMiddleware(), p.authenticationMiddleware(), p.contractServer),
 		}
 		if isTLS {
 			opts = append(opts, *serverOption)
