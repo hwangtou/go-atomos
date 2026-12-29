@@ -114,3 +114,7 @@ package-release:
 test-endurance-recorded:
 	python3 -B scripts/test_endurance.py
 	python3 -B scripts/endurance.py "$(ENDURANCE_DIR)"
+
+.PHONY: test-postgres
+test-postgres:
+	ATOMOS_POSTGRES_FIXTURE=1 go test -tags 'integration release rc2' -race -count=1 -timeout=3m -run '^TestRC3Postgres$$' -v .
