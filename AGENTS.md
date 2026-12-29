@@ -40,17 +40,11 @@ and intentionally excludes supervisor.
 
 - `atomos.proto` is the frozen wire protocol: **never renumber or repurpose
   existing fields**, and do not change `Error` codes' numeric values.
-- `for_test.proto` backs the framework's own tests. Regenerate with:
-
-  ```sh
-  protoc -I. --go_out=. --go_opt=paths=source_relative \
-    --go-atomos_out=. --go-atomos_opt=paths=source_relative for_test.proto
-  ```
-
-  then rename the outputs to `for_test_pb_test.go` and
-  `for_test_atomos_pb_test.go` (they must stay test-only to keep the export
-  surface clean; moving them to a subpackage would create an import cycle).
-  Do not change its `go_package`.
+- `for_test.proto` backs the framework's own tests. Run `make generate`
+  to apply the v3 import mapping and produce `for_test_pb_test.go` and
+  `for_test_atomos_pb_test.go`. Keep both files test-only to keep the export
+  surface clean and avoid a subpackage import cycle. Do not change its
+  `go_package`. Run `make test-client` to verify generation in a separate module.
 - Service methods declare their role with the explicit
   `option (atomos.atomos_method) = AtomosElementSpawn | AtomosElementMethod |
   AtomosAtomSpawn | AtomosAtomMethod;` — always write the option explicitly.

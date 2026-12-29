@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -54,6 +55,18 @@ func TestGreeter(t *testing.T) {
 	}
 	if want := "Hello, Atomos!"; out.GetMessage() != want {
 		t.Fatalf("SayHello message=(%q), want (%q)", out.GetMessage(), want)
+	}
+
+	ctx := context.Background()
+	ref := api.NewGreeterRef(self, "world")
+	handle, err := ref.Pin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer handle.Close()
+	out, err = handle.SayHello(ctx, self, &api.HelloRequest{Name: "v3"})
+	if err != nil || out.GetMessage() != "Hello, v3!" {
+		t.Fatalf("pinned call = %v, %v", out, err)
 	}
 
 	// Getting the same atom again returns the running instance.

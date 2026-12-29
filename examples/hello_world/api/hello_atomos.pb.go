@@ -3,6 +3,7 @@
 package api
 
 import (
+	context "context"
 	v3 "github.com/hwangtou/go-atomos/v3"
 	proto "google.golang.org/protobuf/proto"
 )
@@ -89,6 +90,52 @@ func (c *GreeterAtomID) SayHello(callerID v3.SelfID, in *HelloRequest, ext ...v3
 // Async
 func (c *GreeterAtomID) AsyncSayHello(callerID v3.SelfID, in *HelloRequest, callback func(out *HelloReply, err error), ext ...v3.ArgsForBaseAtomos) error {
 	return greeterAtomMessengerValue.SayHello().AsyncAtom(c, callerID, in, callback, ext...)
+}
+
+// GreeterRef resolves a fresh activation for each call.
+type GreeterRef struct{ ref v3.AtomRef }
+
+// NewGreeterRef creates a logical reference without contacting a node.
+func NewGreeterRef(node v3.CosmosNode, name string) GreeterRef {
+	return GreeterRef{ref: v3.NewAtomRef(node, GreeterName, name)}
+}
+
+// GreeterHandle identifies one activation. Close it when finished.
+type GreeterHandle struct{ handle *v3.PinnedAtom }
+
+// Pin resolves one activation within the supplied deadline.
+func (r GreeterRef) Pin(ctx context.Context) (*GreeterHandle, error) {
+	p, err := r.ref.Pin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &GreeterHandle{handle: p}, nil
+}
+
+// Close releases the activation reference once.
+func (r *GreeterHandle) Close() error { return r.handle.Close() }
+
+// GetIDInfo returns a copy of the pinned identity.
+func (r *GreeterHandle) GetIDInfo() *v3.IDInfo { return r.handle.GetIDInfo() }
+
+// SayHello invokes SayHello once within ctx.
+func (r GreeterRef) SayHello(ctx context.Context, caller v3.SelfID, in *HelloRequest, ext ...v3.ArgsForBaseAtomos) (*HelloReply, error) {
+	return v3.CallAtom[*HelloReply](ctx, r.ref, caller, "SayHello", in, ext...)
+}
+
+// AsyncSayHello submits SayHello with a single completion.
+func (r GreeterRef) AsyncSayHello(ctx context.Context, caller v3.SelfID, in *HelloRequest, cb func(*HelloReply, error), ext ...v3.ArgsForBaseAtomos) error {
+	return v3.SendAtom[*HelloReply](ctx, r.ref, caller, "SayHello", in, cb, ext...)
+}
+
+// SayHello invokes SayHello once within ctx.
+func (r *GreeterHandle) SayHello(ctx context.Context, caller v3.SelfID, in *HelloRequest, ext ...v3.ArgsForBaseAtomos) (*HelloReply, error) {
+	return v3.CallAtom[*HelloReply](ctx, r.handle, caller, "SayHello", in, ext...)
+}
+
+// AsyncSayHello submits SayHello with a single completion.
+func (r *GreeterHandle) AsyncSayHello(ctx context.Context, caller v3.SelfID, in *HelloRequest, cb func(*HelloReply, error), ext ...v3.ArgsForBaseAtomos) error {
+	return v3.SendAtom[*HelloReply](ctx, r.handle, caller, "SayHello", in, cb, ext...)
 }
 
 // Atomos Interface

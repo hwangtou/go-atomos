@@ -13,7 +13,11 @@ can stand alone or join an etcd-backed multi-node cluster.
   `ErrIDFirstSyncCallDeadlock`), timeouts, and panic recovery hooks. See
   [docs/DEADLOCK.md](docs/DEADLOCK.md).
 - **Code generation** — `protoc-gen-go-atomos` turns a `.proto` service into
-  typed element/atom interfaces, ID clients, and message decoders.
+  typed element/atom interfaces, ID clients, logical references, closable
+  activation handles and message decoders.
+- **Actor calls** — pass the current turn and deadline to nested calls, isolate
+  protobuf payloads and limit mailbox, callback and retry work. See the
+  [Alpha 2 call and migration guide](docs/CALLS_ALPHA2.md).
 - **Multi-node clusters** — etcd service discovery, cross-node messaging over
   gRPC, version-based hot upgrade and gradual drain (`DESIGN_DRAIN_GRADUAL.md`).
   Production RPC requires mTLS certificates with per-node Atomos identities;
@@ -52,7 +56,9 @@ Requires Go 1.24+.
 
 ## Quickstart
 
-From a v3 checkout, install the plugins with the same runtime revision. Use protoc 29.3.
+Import `github.com/hwangtou/go-atomos/v3`. Build the plugin from the matching
+runtime checkout with protoc 29.3. See the [local module setup](docs/CALLS_ALPHA2.md)
+for development before a public tag is available.
 
 ```sh
 go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.10

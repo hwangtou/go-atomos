@@ -129,6 +129,7 @@ func generateFileContent(gen *protogen.Plugin, file *protogen.File, g *protogen.
 		// Interface
 		genElementIDInternal(g, service)
 		genAtomIDInternal(g, service)
+		genReferences(g, service)
 
 		// Internal
 		g.P("// Atomos Interface")
@@ -603,4 +604,46 @@ func methodSign(g *protogen.GeneratedFile, method *protogen.Method, methodName s
 
 func noExport(s string) string {
 	return strings.ToLower(s[:1]) + s[1:]
+}
+
+// genReferences keeps typed logical calls and single-activation calls on
+// the same runtime dispatch path. A handle never resolves by name again.
+func genReferences(g *protogen.GeneratedFile, service *protogen.Service) {
+	name := service.GoName
+	ref, handle := name+"Ref", name+"Handle"
+	ctx := protogen.GoImportPath("context").Ident("Context")
+	g.P("// ", ref, " resolves a fresh activation for each call.")
+	g.P("type ", ref, " struct { ref ", atomosPackage.Ident("AtomRef"), " }")
+	g.P("// New", ref, " creates a logical reference without contacting a node.")
+	g.P("func New", ref, "(node ", atomosPackage.Ident("CosmosNode"), ", name string) ", ref, " {")
+	g.P("return ", ref, "{ref:", atomosPackage.Ident("NewAtomRef"), "(node,", name, "Name,name)}")
+	g.P("}")
+	g.P("// ", handle, " identifies one activation. Close it when finished.")
+	g.P("type ", handle, " struct { handle *", atomosPackage.Ident("PinnedAtom"), " }")
+	g.P("// Pin resolves one activation within the supplied deadline.")
+	g.P("func (r ", ref, ") Pin(ctx ", ctx, ") (*", handle, ", error) {")
+	g.P("p,err:=r.ref.Pin(ctx);if err!=nil{return nil,err};return &", handle, "{handle:p},nil")
+	g.P("}")
+	g.P("// Close releases the activation reference once.")
+	g.P("func (r *", handle, ") Close() error {return r.handle.Close()}")
+	g.P("// GetIDInfo returns a copy of the pinned identity.")
+	g.P("func (r *", handle, ") GetIDInfo() *", atomosPackage.Ident("IDInfo"), " {return r.handle.GetIDInfo()}")
+	for _, pair := range []struct{ receiver, target string }{{ref, "r.ref"}, {"*" + handle, "r.handle"}} {
+		for _, m := range atomMethods(service) {
+			method := m.GoName
+			if method == "Close" || method == "Pin" || method == "GetIDInfo" {
+				method = "Call" + method
+			}
+			in, out := g.QualifiedGoIdent(m.Input.GoIdent), g.QualifiedGoIdent(m.Output.GoIdent)
+			caller, args := atomosPackage.Ident("SelfID"), atomosPackage.Ident("ArgsForBaseAtomos")
+			g.P("// ", method, " invokes ", m.GoName, " once within ctx.")
+			g.P("func (r ", pair.receiver, ") ", method, "(ctx ", ctx, ",caller ", caller, ",in *", in, ",ext ...", args, ") (*", out, ",error){")
+			g.P("return ", atomosPackage.Ident("CallAtom"), "[*", out, "](ctx,", pair.target, ",caller,", fmt.Sprintf("%q", m.GoName), ",in,ext...)")
+			g.P("}")
+			g.P("// Async", method, " submits ", m.GoName, " with a single completion.")
+			g.P("func (r ", pair.receiver, ") Async", method, "(ctx ", ctx, ",caller ", caller, ",in *", in, ",cb func(*", out, ",error),ext ...", args, ") error{")
+			g.P("return ", atomosPackage.Ident("SendAtom"), "[*", out, "](ctx,", pair.target, ",caller,", fmt.Sprintf("%q", m.GoName), ",in,cb,ext...)")
+			g.P("}")
+		}
+	}
 }

@@ -1,0 +1,24 @@
+#!/bin/sh
+# Exercise the consumer module boundary without relying on an unpublished tag.
+set -eu
+cd "$(dirname "$0")/.."
+root=$PWD
+client=$(mktemp -d)
+trap 'rm -rf "$client"' EXIT
+export GOWORK=off
+go build -o "$client/protoc-gen-go-atomos" ./protoc-gen-go-atomos
+export PATH="$client:$PATH"
+cd "$client"
+go mod init example.org/client
+go mod edit -require=github.com/hwangtou/go-atomos/v3@v3.0.0-alpha.2 \
+  -replace=github.com/hwangtou/go-atomos/v3="$root"
+cp "$root/go.sum" .
+mkdir api
+example=$root/examples/hello_world
+for src in api/hello.proto main.go greeter.go manager.go hello_test.go; do
+  sed 's|github.com/hwangtou/go-atomos/v3/examples/hello_world/api|example.org/client/api|g' \
+    "$example/$src" > "$src"
+done
+(cd api && protoc -I. -I"$root" --go_out=paths=source_relative:. \
+  --go-atomos_out=paths=source_relative:. hello.proto)
+go test -count=1 -mod=mod ./...

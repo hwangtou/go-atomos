@@ -3,6 +3,7 @@
 package atomos
 
 import (
+	context "context"
 	proto "google.golang.org/protobuf/proto"
 )
 
@@ -102,6 +103,52 @@ func (c *ForTestAtomosAtomID) Greeting(callerID SelfID, in *ForTestGreetingI, ex
 // Async
 func (c *ForTestAtomosAtomID) AsyncGreeting(callerID SelfID, in *ForTestGreetingI, callback func(out *ForTestGreetingO, err error), ext ...ArgsForBaseAtomos) error {
 	return forTestAtomosAtomMessengerValue.Greeting().AsyncAtom(c, callerID, in, callback, ext...)
+}
+
+// ForTestAtomosRef resolves a fresh activation for each call.
+type ForTestAtomosRef struct{ ref AtomRef }
+
+// NewForTestAtomosRef creates a logical reference without contacting a node.
+func NewForTestAtomosRef(node CosmosNode, name string) ForTestAtomosRef {
+	return ForTestAtomosRef{ref: NewAtomRef(node, ForTestAtomosName, name)}
+}
+
+// ForTestAtomosHandle identifies one activation. Close it when finished.
+type ForTestAtomosHandle struct{ handle *PinnedAtom }
+
+// Pin resolves one activation within the supplied deadline.
+func (r ForTestAtomosRef) Pin(ctx context.Context) (*ForTestAtomosHandle, error) {
+	p, err := r.ref.Pin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &ForTestAtomosHandle{handle: p}, nil
+}
+
+// Close releases the activation reference once.
+func (r *ForTestAtomosHandle) Close() error { return r.handle.Close() }
+
+// GetIDInfo returns a copy of the pinned identity.
+func (r *ForTestAtomosHandle) GetIDInfo() *IDInfo { return r.handle.GetIDInfo() }
+
+// Greeting invokes Greeting once within ctx.
+func (r ForTestAtomosRef) Greeting(ctx context.Context, caller SelfID, in *ForTestGreetingI, ext ...ArgsForBaseAtomos) (*ForTestGreetingO, error) {
+	return CallAtom[*ForTestGreetingO](ctx, r.ref, caller, "Greeting", in, ext...)
+}
+
+// AsyncGreeting submits Greeting with a single completion.
+func (r ForTestAtomosRef) AsyncGreeting(ctx context.Context, caller SelfID, in *ForTestGreetingI, cb func(*ForTestGreetingO, error), ext ...ArgsForBaseAtomos) error {
+	return SendAtom[*ForTestGreetingO](ctx, r.ref, caller, "Greeting", in, cb, ext...)
+}
+
+// Greeting invokes Greeting once within ctx.
+func (r *ForTestAtomosHandle) Greeting(ctx context.Context, caller SelfID, in *ForTestGreetingI, ext ...ArgsForBaseAtomos) (*ForTestGreetingO, error) {
+	return CallAtom[*ForTestGreetingO](ctx, r.handle, caller, "Greeting", in, ext...)
+}
+
+// AsyncGreeting submits Greeting with a single completion.
+func (r *ForTestAtomosHandle) AsyncGreeting(ctx context.Context, caller SelfID, in *ForTestGreetingI, cb func(*ForTestGreetingO, error), ext ...ArgsForBaseAtomos) error {
+	return SendAtom[*ForTestGreetingO](ctx, r.handle, caller, "Greeting", in, cb, ext...)
 }
 
 // Atomos Interface

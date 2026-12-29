@@ -3,6 +3,7 @@
 package golden
 
 import (
+	context "context"
 	v3 "github.com/hwangtou/go-atomos/v3"
 	proto "google.golang.org/protobuf/proto"
 )
@@ -105,6 +106,52 @@ func (c *GoldenOptionAtomID) Greeting(callerID v3.SelfID, in *GoldenGreetingI, e
 // Async
 func (c *GoldenOptionAtomID) AsyncGreeting(callerID v3.SelfID, in *GoldenGreetingI, callback func(out *GoldenGreetingO, err error), ext ...v3.ArgsForBaseAtomos) error {
 	return goldenOptionAtomMessengerValue.Greeting().AsyncAtom(c, callerID, in, callback, ext...)
+}
+
+// GoldenOptionRef resolves a fresh activation for each call.
+type GoldenOptionRef struct{ ref v3.AtomRef }
+
+// NewGoldenOptionRef creates a logical reference without contacting a node.
+func NewGoldenOptionRef(node v3.CosmosNode, name string) GoldenOptionRef {
+	return GoldenOptionRef{ref: v3.NewAtomRef(node, GoldenOptionName, name)}
+}
+
+// GoldenOptionHandle identifies one activation. Close it when finished.
+type GoldenOptionHandle struct{ handle *v3.PinnedAtom }
+
+// Pin resolves one activation within the supplied deadline.
+func (r GoldenOptionRef) Pin(ctx context.Context) (*GoldenOptionHandle, error) {
+	p, err := r.ref.Pin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &GoldenOptionHandle{handle: p}, nil
+}
+
+// Close releases the activation reference once.
+func (r *GoldenOptionHandle) Close() error { return r.handle.Close() }
+
+// GetIDInfo returns a copy of the pinned identity.
+func (r *GoldenOptionHandle) GetIDInfo() *v3.IDInfo { return r.handle.GetIDInfo() }
+
+// Greeting invokes Greeting once within ctx.
+func (r GoldenOptionRef) Greeting(ctx context.Context, caller v3.SelfID, in *GoldenGreetingI, ext ...v3.ArgsForBaseAtomos) (*GoldenGreetingO, error) {
+	return v3.CallAtom[*GoldenGreetingO](ctx, r.ref, caller, "Greeting", in, ext...)
+}
+
+// AsyncGreeting submits Greeting with a single completion.
+func (r GoldenOptionRef) AsyncGreeting(ctx context.Context, caller v3.SelfID, in *GoldenGreetingI, cb func(*GoldenGreetingO, error), ext ...v3.ArgsForBaseAtomos) error {
+	return v3.SendAtom[*GoldenGreetingO](ctx, r.ref, caller, "Greeting", in, cb, ext...)
+}
+
+// Greeting invokes Greeting once within ctx.
+func (r *GoldenOptionHandle) Greeting(ctx context.Context, caller v3.SelfID, in *GoldenGreetingI, ext ...v3.ArgsForBaseAtomos) (*GoldenGreetingO, error) {
+	return v3.CallAtom[*GoldenGreetingO](ctx, r.handle, caller, "Greeting", in, ext...)
+}
+
+// AsyncGreeting submits Greeting with a single completion.
+func (r *GoldenOptionHandle) AsyncGreeting(ctx context.Context, caller v3.SelfID, in *GoldenGreetingI, cb func(*GoldenGreetingO, error), ext ...v3.ArgsForBaseAtomos) error {
+	return v3.SendAtom[*GoldenGreetingO](ctx, r.handle, caller, "Greeting", in, cb, ext...)
 }
 
 // Atomos Interface
@@ -282,6 +329,52 @@ func (c *GoldenPrefixAtomID) Ping(callerID v3.SelfID, in *GoldenGreetingI, ext .
 // Async
 func (c *GoldenPrefixAtomID) AsyncPing(callerID v3.SelfID, in *GoldenGreetingI, callback func(out *GoldenGreetingO, err error), ext ...v3.ArgsForBaseAtomos) error {
 	return goldenPrefixAtomMessengerValue.Ping().AsyncAtom(c, callerID, in, callback, ext...)
+}
+
+// GoldenPrefixRef resolves a fresh activation for each call.
+type GoldenPrefixRef struct{ ref v3.AtomRef }
+
+// NewGoldenPrefixRef creates a logical reference without contacting a node.
+func NewGoldenPrefixRef(node v3.CosmosNode, name string) GoldenPrefixRef {
+	return GoldenPrefixRef{ref: v3.NewAtomRef(node, GoldenPrefixName, name)}
+}
+
+// GoldenPrefixHandle identifies one activation. Close it when finished.
+type GoldenPrefixHandle struct{ handle *v3.PinnedAtom }
+
+// Pin resolves one activation within the supplied deadline.
+func (r GoldenPrefixRef) Pin(ctx context.Context) (*GoldenPrefixHandle, error) {
+	p, err := r.ref.Pin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &GoldenPrefixHandle{handle: p}, nil
+}
+
+// Close releases the activation reference once.
+func (r *GoldenPrefixHandle) Close() error { return r.handle.Close() }
+
+// GetIDInfo returns a copy of the pinned identity.
+func (r *GoldenPrefixHandle) GetIDInfo() *v3.IDInfo { return r.handle.GetIDInfo() }
+
+// Ping invokes Ping once within ctx.
+func (r GoldenPrefixRef) Ping(ctx context.Context, caller v3.SelfID, in *GoldenGreetingI, ext ...v3.ArgsForBaseAtomos) (*GoldenGreetingO, error) {
+	return v3.CallAtom[*GoldenGreetingO](ctx, r.ref, caller, "Ping", in, ext...)
+}
+
+// AsyncPing submits Ping with a single completion.
+func (r GoldenPrefixRef) AsyncPing(ctx context.Context, caller v3.SelfID, in *GoldenGreetingI, cb func(*GoldenGreetingO, error), ext ...v3.ArgsForBaseAtomos) error {
+	return v3.SendAtom[*GoldenGreetingO](ctx, r.ref, caller, "Ping", in, cb, ext...)
+}
+
+// Ping invokes Ping once within ctx.
+func (r *GoldenPrefixHandle) Ping(ctx context.Context, caller v3.SelfID, in *GoldenGreetingI, ext ...v3.ArgsForBaseAtomos) (*GoldenGreetingO, error) {
+	return v3.CallAtom[*GoldenGreetingO](ctx, r.handle, caller, "Ping", in, ext...)
+}
+
+// AsyncPing submits Ping with a single completion.
+func (r *GoldenPrefixHandle) AsyncPing(ctx context.Context, caller v3.SelfID, in *GoldenGreetingI, cb func(*GoldenGreetingO, error), ext ...v3.ArgsForBaseAtomos) error {
+	return v3.SendAtom[*GoldenGreetingO](ctx, r.handle, caller, "Ping", in, cb, ext...)
 }
 
 // Atomos Interface

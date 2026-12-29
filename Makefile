@@ -53,3 +53,7 @@ cross-build:
 .PHONY: generate
 generate:
 	sh generate.sh
+
+.PHONY: test-client
+test-client:
+	sh scripts/test-v3-client.sh

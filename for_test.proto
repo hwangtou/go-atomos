@@ -34,8 +34,9 @@ message ForTestGreetingI {
     SyncSelfCallDeadlock = 1;
   }
   TestMode mode = 1;
+  ForTestData nested = 2;
 }
-message ForTestGreetingO {}
+message ForTestGreetingO { ForTestData nested = 1; }
 
 service ForTestAtomos {
   // Element-level (using explicit option)

@@ -250,6 +250,7 @@ func (x *ForTestSpawnArg) GetName() string {
 type ForTestGreetingI struct {
 	state         protoimpl.MessageState    `protogen:"open.v1"`
 	Mode          ForTestGreetingI_TestMode `protobuf:"varint,1,opt,name=mode,proto3,enum=atomos.ForTestGreetingI_TestMode" json:"mode,omitempty"`
+	Nested        *ForTestData              `protobuf:"bytes,2,opt,name=nested,proto3" json:"nested,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -291,8 +292,16 @@ func (x *ForTestGreetingI) GetMode() ForTestGreetingI_TestMode {
 	return ForTestGreetingI_None
 }
 
+func (x *ForTestGreetingI) GetNested() *ForTestData {
+	if x != nil {
+		return x.Nested
+	}
+	return nil
+}
+
 type ForTestGreetingO struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Nested        *ForTestData           `protobuf:"bytes,1,opt,name=nested,proto3" json:"nested,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -327,6 +336,13 @@ func (*ForTestGreetingO) Descriptor() ([]byte, []int) {
 	return file_for_test_proto_rawDescGZIP(), []int{5}
 }
 
+func (x *ForTestGreetingO) GetNested() *ForTestData {
+	if x != nil {
+		return x.Nested
+	}
+	return nil
+}
+
 var File_for_test_proto protoreflect.FileDescriptor
 
 const file_for_test_proto_rawDesc = "" +
@@ -339,13 +355,15 @@ const file_for_test_proto_rawDesc = "" +
 	"\rForTestHelloO\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\"%\n" +
 	"\x0fForTestSpawnArg\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"y\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"\xa6\x01\n" +
 	"\x10ForTestGreetingI\x125\n" +
-	"\x04mode\x18\x01 \x01(\x0e2!.atomos.ForTestGreetingI.TestModeR\x04mode\".\n" +
+	"\x04mode\x18\x01 \x01(\x0e2!.atomos.ForTestGreetingI.TestModeR\x04mode\x12+\n" +
+	"\x06nested\x18\x02 \x01(\v2\x13.atomos.ForTestDataR\x06nested\".\n" +
 	"\bTestMode\x12\b\n" +
 	"\x04None\x10\x00\x12\x18\n" +
-	"\x14SyncSelfCallDeadlock\x10\x01\"\x12\n" +
-	"\x10ForTestGreetingO2\x91\x02\n" +
+	"\x14SyncSelfCallDeadlock\x10\x01\"?\n" +
+	"\x10ForTestGreetingO\x12+\n" +
+	"\x06nested\x18\x01 \x01(\v2\x13.atomos.ForTestDataR\x06nested2\x91\x02\n" +
 	"\rForTestAtomos\x126\n" +
 	"\fElementSpawn\x12\v.atomos.Nil\x1a\x13.atomos.ForTestData\"\x04\x88\xb5\x18\x03\x12E\n" +
 	"\x0fElementSayHello\x12\x15.atomos.ForTestHelloI\x1a\x15.atomos.ForTestHelloO\"\x04\x88\xb5\x18\x01\x12;\n" +
@@ -378,19 +396,21 @@ var file_for_test_proto_goTypes = []any{
 }
 var file_for_test_proto_depIdxs = []int32{
 	0, // 0: atomos.ForTestGreetingI.mode:type_name -> atomos.ForTestGreetingI.TestMode
-	7, // 1: atomos.ForTestAtomos.ElementSpawn:input_type -> atomos.Nil
-	2, // 2: atomos.ForTestAtomos.ElementSayHello:input_type -> atomos.ForTestHelloI
-	4, // 3: atomos.ForTestAtomos.Spawn:input_type -> atomos.ForTestSpawnArg
-	5, // 4: atomos.ForTestAtomos.Greeting:input_type -> atomos.ForTestGreetingI
-	1, // 5: atomos.ForTestAtomos.ElementSpawn:output_type -> atomos.ForTestData
-	3, // 6: atomos.ForTestAtomos.ElementSayHello:output_type -> atomos.ForTestHelloO
-	1, // 7: atomos.ForTestAtomos.Spawn:output_type -> atomos.ForTestData
-	6, // 8: atomos.ForTestAtomos.Greeting:output_type -> atomos.ForTestGreetingO
-	5, // [5:9] is the sub-list for method output_type
-	1, // [1:5] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	1, // 1: atomos.ForTestGreetingI.nested:type_name -> atomos.ForTestData
+	1, // 2: atomos.ForTestGreetingO.nested:type_name -> atomos.ForTestData
+	7, // 3: atomos.ForTestAtomos.ElementSpawn:input_type -> atomos.Nil
+	2, // 4: atomos.ForTestAtomos.ElementSayHello:input_type -> atomos.ForTestHelloI
+	4, // 5: atomos.ForTestAtomos.Spawn:input_type -> atomos.ForTestSpawnArg
+	5, // 6: atomos.ForTestAtomos.Greeting:input_type -> atomos.ForTestGreetingI
+	1, // 7: atomos.ForTestAtomos.ElementSpawn:output_type -> atomos.ForTestData
+	3, // 8: atomos.ForTestAtomos.ElementSayHello:output_type -> atomos.ForTestHelloO
+	1, // 9: atomos.ForTestAtomos.Spawn:output_type -> atomos.ForTestData
+	6, // 10: atomos.ForTestAtomos.Greeting:output_type -> atomos.ForTestGreetingO
+	7, // [7:11] is the sub-list for method output_type
+	3, // [3:7] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_for_test_proto_init() }
