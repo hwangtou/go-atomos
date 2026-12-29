@@ -5,7 +5,6 @@ package atomos
 import (
 	"context"
 	"crypto/rand"
-	"fmt"
 	"net"
 	"net/url"
 	"os"
@@ -18,10 +17,25 @@ import (
 	"go.etcd.io/etcd/server/v3/embed"
 )
 
-// These fixtures only run inside scripts/test-hosts.sh. A private virtual
-// cable joins two fresh machines. Neither guest has an external interface.
-const vmOwner = "10.44.0.1"
-const vmEndpoint = vmOwner + ":2379"
+// On QEMU the isolated cable uses fixed addresses. The same test can run
+// on two prepared hosts on a private, firewalled test subnet.
+func rehearsalIPs(t *testing.T) [2]string {
+	t.Helper()
+	a, b := os.Getenv("ATOMOS_OWNER_IP"), os.Getenv("ATOMOS_PEER_IP")
+	if a == "" && b == "" {
+		return [2]string{"10.44.0.1", "10.44.0.2"}
+	}
+	if a == b {
+		t.Fatal("distinct host addresses required")
+	}
+	for _, ip := range []string{a, b} {
+		addr := net.ParseIP(ip)
+		if addr.To4() == nil || !addr.IsPrivate() || addr.String() != ip {
+			t.Fatal("private IPv4 required")
+		}
+	}
+	return [2]string{a, b}
+}
 
 func TestRC2IssueHostCredentials(t *testing.T) {
 	dest := os.Getenv("ATOMOS_GUEST_ROOT")
@@ -29,11 +43,16 @@ func TestRC2IssueHostCredentials(t *testing.T) {
 		t.Skip("host provisioning only")
 	}
 	ca := newSecurityTestCA(t)
+	ips := rehearsalIPs(t)
+	runID := rand.Text()
 	for i, name := range []string{"owner", "peer"} {
-		ip := net.ParseIP(fmt.Sprintf("10.44.0.%d", i+1))
+		ip := net.ParseIP(ips[i])
 		cfg := writeSecurityTestTLSConfig(t, ca, testLeafFor(t, ca, rcCosmos, name, true, ip), newSecurityTestLeaf(t, ca, rcCosmos, name, false))
 		dir := filepath.Join(dest, name)
 		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "run-id"), []byte(runID), 0600); err != nil {
 			t.Fatal(err)
 		}
 		for _, src := range []string{cfg.CertPath, cfg.KeyPath, cfg.ClientCaPath, cfg.ClientCertPath, cfg.ClientKeyPath} {
@@ -56,9 +75,21 @@ func TestRC2VirtualHost(t *testing.T) {
 	if name != "owner" && name != "peer" {
 		t.Fatal("invalid host")
 	}
-	ip := "10.44.0.2"
+	ips := rehearsalIPs(t)
+	ip := ips[1]
+	vmEndpoint := net.JoinHostPort(ips[0], "2379")
+	dir := os.Getenv("ATOMOS_FIXTURE_DIR")
+	if dir == "" {
+		dir = "/"
+	}
+	file := func(base string) string { return filepath.Join(dir, base) }
+	run, err := os.ReadFile(file("run-id"))
+	if err != nil || len(run) < 16 {
+		t.Fatal("missing run identity")
+	}
+	prefix := "/test/" + string(run) + "/"
 	if name == "owner" {
-		ip = vmOwner
+		ip = ips[0]
 		cfg := embed.NewConfig()
 		cfg.Dir = t.TempDir()
 		cfg.ListenClientUrls = []url.URL{{Scheme: "http", Host: vmEndpoint}}
@@ -101,16 +132,18 @@ func TestRC2VirtualHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	host := strings.TrimSpace(string(boot))
-	if name == "peer" && await("/test/owner") == host {
+	if name == "peer" && await(prefix+"owner") == host {
 		t.Fatal("guests share a kernel")
 	}
-	tls := &CertConfig{CertPath: "/server-chain.crt", KeyPath: "/server.key", ClientCaPath: "/client-ca.crt", ClientCertPath: "/client.crt", ClientKeyPath: "/client.key"}
+	tls := &CertConfig{CertPath: file("server-chain.crt"), KeyPath: file("server.key"), ClientCaPath: file("client-ca.crt"), ClientCertPath: file("client.crt"), ClientKeyPath: file("client.key")}
 	if name == "peer" {
 		t.Cleanup(func() {
-			if !t.Failed() {
-				if _, e := cli.Put(ctx, "/test/peer", host); e != nil {
-					t.Error(e)
-				}
+			result := host
+			if t.Failed() {
+				result = "failed"
+			}
+			if _, e := cli.Put(ctx, prefix+"peer", result); e != nil {
+				t.Error(e)
 			}
 		})
 	}
@@ -121,11 +154,14 @@ func TestRC2VirtualHost(t *testing.T) {
 			t.Fatal(e)
 		}
 		defer id.Release()
-		if _, e = cli.Put(ctx, "/test/owner", host); e != nil {
+		if _, e = cli.Put(ctx, prefix+"owner", host); e != nil {
 			t.Fatal(e)
 		}
-		if await("/test/peer") == host {
+		switch await(prefix + "peer") {
+		case host:
 			t.Fatal("duplicate guest")
+		case "failed":
+			t.Fatal("peer reported failure")
 		}
 		out, e := NewForTestAtomosRef(p.local, "ledger").Greeting(ctx, p.local, rcMessage("read"))
 		if e != nil || out.GetNested().GetName() != "41" {
@@ -138,6 +174,16 @@ func TestRC2VirtualHost(t *testing.T) {
 		dst := p.local.GetCosmosNode("owner")
 		if dst == nil {
 			t.Fatal("owner missing")
+		}
+		// Discovery can publish the address before the first mTLS connection
+		// is ready. Bound cold-start retries to connection setup only.
+		ready, stop := context.WithTimeout(ctx, 15*time.Second)
+		defer stop()
+		for dst.getCurrentClientContext(ready) == nil {
+			if ready.Err() != nil {
+				t.Fatal("owner mTLS transport never became ready")
+			}
+			time.Sleep(100 * time.Millisecond)
 		}
 		pin, e := NewForTestAtomosRef(dst, "ledger").Pin(ctx)
 		if e != nil {

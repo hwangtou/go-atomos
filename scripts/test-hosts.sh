@@ -3,6 +3,7 @@
 # QEMU_ROOT may point at locally extracted Debian packages.
 set -euo pipefail
 umask 077
+unset ATOMOS_OWNER_IP ATOMOS_PEER_IP
 cd "$(dirname "$0")/.."
 root=${QEMU_ROOT:-}
 dir=$(mktemp -d)
