@@ -1,0 +1,5 @@
+{
+  "local": {"minCallsPerSecond": 5000, "maxP99Millis": 2},
+  "loopback": {"minCallsPerSecond": 1000, "maxP99Millis": 10},
+  "maxRecoveryMillis": 10000
+}

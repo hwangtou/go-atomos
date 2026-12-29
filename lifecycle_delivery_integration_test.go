@@ -20,14 +20,21 @@ func TestTakeoverReplaysCommittedResult(t *testing.T) {
 	}
 	defer tracker.Release()
 	old := id.GetIDInfo()
+	v := readVectors(t).Takeover
 	var first *IDInfo
 	for i := 1; i <= 2; i++ {
-		got, next, err := pb.local.CosmosTakeoverAtom(pb.local, ForTestAtomosName, "alpha", old, &ForTestSpawnArg{}, ArgBaseAtomosOperationID("transfer"))
+		got, next, err := pb.local.CosmosTakeoverAtom(pb.local, ForTestAtomosName, "alpha", old, &ForTestSpawnArg{}, ArgBaseAtomosOperationID(v.OperationID))
 		if err != nil {
 			t.Fatalf("attempt %d: %v", i, err)
 		}
 		defer next.Release()
-		if first != nil && !proto.Equal(first, got.GetIDInfo()) {
+		if got.GetIDInfo().Fence != old.Fence+v.FenceDelta {
+			t.Fatalf("unexpected fence %d -> %d", old.Fence, got.GetIDInfo().Fence)
+		}
+		if e := pb.lifecycle.authorize(old); e == nil || e.Code != v.StaleWrite {
+			t.Fatalf("obsolete authority: %v", e)
+		}
+		if first != nil && proto.Equal(first, got.GetIDInfo()) != v.ReplayedIdentity {
 			t.Fatalf("replay changed identity: %v -> %v", first, got.GetIDInfo())
 		}
 		first = got.GetIDInfo()

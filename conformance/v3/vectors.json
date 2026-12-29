@@ -1,0 +1,963 @@
+{
+  "Identity": {
+    "type": "Atom",
+    "cosmos": "example",
+    "node": "west",
+    "element": "Greeter",
+    "atom": "世界",
+    "version": "3",
+    "instanceId": "9223372036854775825",
+    "incarnation": "2",
+    "startupId": "2305843009213693955",
+    "fence": "9",
+    "shardId": 2737
+  },
+  "IdentityHex": "080312076578616d706c651a04776573742207477265657465722a06e4b896e7958c30033891808080808080808001400248838080808080808020500958b115",
+  "Shards": [
+    {
+      "Element": "Greeter",
+      "Atom": "世界",
+      "Count": 1,
+      "Shard": 0
+    },
+    {
+      "Element": "Greeter",
+      "Atom": "世界",
+      "Count": 31,
+      "Shard": 29
+    },
+    {
+      "Element": "Greeter",
+      "Atom": "世界",
+      "Count": 4096,
+      "Shard": 2737
+    },
+    {
+      "Element": "Player",
+      "Atom": "10086",
+      "Count": 1,
+      "Shard": 0
+    },
+    {
+      "Element": "Player",
+      "Atom": "10086",
+      "Count": 31,
+      "Shard": 15
+    },
+    {
+      "Element": "Player",
+      "Atom": "10086",
+      "Count": 4096,
+      "Shard": 3773
+    },
+    {
+      "Element": "ab",
+      "Atom": "c",
+      "Count": 1,
+      "Shard": 0
+    },
+    {
+      "Element": "ab",
+      "Atom": "c",
+      "Count": 31,
+      "Shard": 8
+    },
+    {
+      "Element": "ab",
+      "Atom": "c",
+      "Count": 4096,
+      "Shard": 2151
+    },
+    {
+      "Element": "a",
+      "Atom": "bc",
+      "Count": 1,
+      "Shard": 0
+    },
+    {
+      "Element": "a",
+      "Atom": "bc",
+      "Count": 31,
+      "Shard": 29
+    },
+    {
+      "Element": "a",
+      "Atom": "bc",
+      "Count": 4096,
+      "Shard": 1315
+    },
+    {
+      "Element": "Greeter",
+      "Atom": "world",
+      "Count": 1,
+      "Shard": 0
+    },
+    {
+      "Element": "Greeter",
+      "Atom": "world",
+      "Count": 31,
+      "Shard": 23
+    },
+    {
+      "Element": "Greeter",
+      "Atom": "world",
+      "Count": 4096,
+      "Shard": 1045
+    }
+  ],
+  "Errors": {
+    "ErrCodeAppEnvGetExecutableFailed": {
+      "Code": 8001,
+      "Class": "internal",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeAppEnvLaunchedFailed": {
+      "Code": 8002,
+      "Class": "unavailable",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeAppEnvLoggingFileCloseFailed": {
+      "Code": 8011,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeAppEnvLoggingFileOpenFailed": {
+      "Code": 8008,
+      "Class": "unavailable",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeAppEnvLoggingFileWriteFailed": {
+      "Code": 8010,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeAppEnvLoggingPathInvalid": {
+      "Code": 8009,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeAppEnvRunPathInvalid": {
+      "Code": 8003,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeAppEnvRunPathPIDFileInvalid": {
+      "Code": 8004,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeAppEnvRunPathPIDIsRunning": {
+      "Code": 8005,
+      "Class": "alreadyExists",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "AlreadyExists"
+    },
+    "ErrCodeAppEnvRunPathRemovePIDFailed": {
+      "Code": 8007,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeAppEnvRunPathWritePIDFileFailed": {
+      "Code": 8006,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeAsyncCallbackCancelledByHalt": {
+      "Code": 5008,
+      "Class": "canceled",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Canceled"
+    },
+    "ErrCodeAsyncDuplicateMessage": {
+      "Code": 5010,
+      "Class": "alreadyExists",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "AlreadyExists"
+    },
+    "ErrCodeAsyncRetryQueueFull": {
+      "Code": 5009,
+      "Class": "resourceExhausted",
+      "Outcome": "notExecuted",
+      "Recovery": "backoff",
+      "GRPC": "ResourceExhausted"
+    },
+    "ErrCodeAsyncRetryUnavailable": {
+      "Code": 5011,
+      "Class": "unavailable",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeAtomAlreadyExists": {
+      "Code": 4016,
+      "Class": "alreadyExists",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "AlreadyExists"
+    },
+    "ErrCodeAtomDataNotFound": {
+      "Code": 4014,
+      "Class": "notFound",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeAtomInstanceMismatch": {
+      "Code": 4018,
+      "Class": "conflict",
+      "Outcome": "notExecuted",
+      "Recovery": "rebind",
+      "GRPC": "Aborted"
+    },
+    "ErrCodeAtomIsStopping": {
+      "Code": 4017,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeAtomKillElementNoImplement": {
+      "Code": 4012,
+      "Class": "unsupported",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Unimplemented"
+    },
+    "ErrCodeAtomKillElementNotImplementAutoDataPersistence": {
+      "Code": 4013,
+      "Class": "unsupported",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Unimplemented"
+    },
+    "ErrCodeAtomMessageAtomType": {
+      "Code": 4007,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeAtomNotExists": {
+      "Code": 4015,
+      "Class": "notFound",
+      "Outcome": "notExecuted",
+      "Recovery": "rebind",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeAtomNotImplemented": {
+      "Code": 4009,
+      "Class": "unsupported",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Unimplemented"
+    },
+    "ErrCodeAtomNotRunning": {
+      "Code": 4021,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeAtomSpawning": {
+      "Code": 4020,
+      "Class": "unavailable",
+      "Outcome": "notExecuted",
+      "Recovery": "backoff",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeAtomosInvalidArguments": {
+      "Code": 1006,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeAtomosIsNotRunning": {
+      "Code": 1008,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeAtomosIsStopping": {
+      "Code": 1007,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeAtomosPushTimeoutHandling": {
+      "Code": 5006,
+      "Class": "timeout",
+      "Outcome": "unknown",
+      "Recovery": "backoff",
+      "GRPC": "DeadlineExceeded"
+    },
+    "ErrCodeAtomosPushTimeoutReject": {
+      "Code": 5007,
+      "Class": "timeout",
+      "Outcome": "notExecuted",
+      "Recovery": "backoff",
+      "GRPC": "DeadlineExceeded"
+    },
+    "ErrCodeAtomosTaskAddCrontabFailed": {
+      "Code": 5003,
+      "Class": "internal",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeAtomosTaskInvalidFn": {
+      "Code": 5001,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeAtomosTaskNotCancellable": {
+      "Code": 5005,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeAtomosTaskNotExists": {
+      "Code": 5002,
+      "Class": "notFound",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeAtomosTaskRemoveCrontabFailed": {
+      "Code": 5004,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeCosmosConfigInvalid": {
+      "Code": 2020,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeCosmosConfigReadFailed": {
+      "Code": 2021,
+      "Class": "unavailable",
+      "Outcome": "notExecuted",
+      "Recovery": "backoff",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeCosmosEtcdClusterTLSInvalid": {
+      "Code": 2022,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeCosmosEtcdClusterVersionsCheckFailed": {
+      "Code": 2023,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeCosmosNodeDraining": {
+      "Code": 6001,
+      "Class": "unavailable",
+      "Outcome": "notExecuted",
+      "Recovery": "rebind",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeCosmosProcessCannotStopOffState": {
+      "Code": 2008,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeCosmosProcessCannotStopPrepareState": {
+      "Code": 2005,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeCosmosProcessCannotStopShutdownState": {
+      "Code": 2007,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeCosmosProcessCannotStopStartupState": {
+      "Code": 2006,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeCosmosProcessHasBeenStarted": {
+      "Code": 2002,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeCosmosProcessHasNotInitialized": {
+      "Code": 2001,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeCosmosProcessInvalidState": {
+      "Code": 2009,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeCosmosProcessInvalidTransition": {
+      "Code": 2010,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeCosmosProcessOnShutdownPanic": {
+      "Code": 2004,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeCosmosProcessOnStartupPanic": {
+      "Code": 2003,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeCosmosRemoteAddressNotFound": {
+      "Code": 3003,
+      "Class": "notFound",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeCosmosRemoteConnectFailed": {
+      "Code": 3004,
+      "Class": "unavailable",
+      "Outcome": "notExecuted",
+      "Recovery": "backoff",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeCosmosRemoteListenFailed": {
+      "Code": 3002,
+      "Class": "unavailable",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeCosmosRemoteNodeNotFound": {
+      "Code": 3001,
+      "Class": "notFound",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeCosmosRemoteRequestInvalid": {
+      "Code": 3005,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeCosmosRemoteResponseFailed": {
+      "Code": 3006,
+      "Class": "unavailable",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Unknown"
+    },
+    "ErrCodeCosmosRemoteResponseInvalid": {
+      "Code": 3007,
+      "Class": "dataLoss",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "DataLoss"
+    },
+    "ErrCodeCosmosRemoteStatusCanceled": {
+      "Code": 3015,
+      "Class": "canceled",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Canceled"
+    },
+    "ErrCodeCosmosRemoteStatusDeadlineExceeded": {
+      "Code": 3011,
+      "Class": "timeout",
+      "Outcome": "unknown",
+      "Recovery": "backoff",
+      "GRPC": "DeadlineExceeded"
+    },
+    "ErrCodeCosmosRemoteStatusFailedPrecondition": {
+      "Code": 3009,
+      "Class": "failedPrecondition",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeCosmosRemoteStatusInternal": {
+      "Code": 3013,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeCosmosRemoteStatusInvalidArgument": {
+      "Code": 3010,
+      "Class": "invalidRequest",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeCosmosRemoteStatusNotFound": {
+      "Code": 3008,
+      "Class": "notFound",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeCosmosRemoteStatusPermissionDenied": {
+      "Code": 3014,
+      "Class": "permissionDenied",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "PermissionDenied"
+    },
+    "ErrCodeCosmosRemoteStatusResourceExhausted": {
+      "Code": 3016,
+      "Class": "resourceExhausted",
+      "Outcome": "unknown",
+      "Recovery": "backoff",
+      "GRPC": "ResourceExhausted"
+    },
+    "ErrCodeCosmosRemoteStatusUnauthenticated": {
+      "Code": 3017,
+      "Class": "unauthenticated",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Unauthenticated"
+    },
+    "ErrCodeCosmosRemoteStatusUnavailable": {
+      "Code": 3012,
+      "Class": "unavailable",
+      "Outcome": "unknown",
+      "Recovery": "backoff",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeElementLoaded": {
+      "Code": 4002,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeElementNotFound": {
+      "Code": 4001,
+      "Class": "notFound",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeElementNotImplemented": {
+      "Code": 4008,
+      "Class": "unsupported",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Unimplemented"
+    },
+    "ErrCodeFencingRequired": {
+      "Code": 6010,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "manual",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeFrameworkIncorrectUsage": {
+      "Code": 1003,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeFrameworkInternalError": {
+      "Code": 1001,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeFrameworkInvalidID": {
+      "Code": 1004,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeFrameworkRecoverFromPanic": {
+      "Code": 1002,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeHandlerBusy": {
+      "Code": 5012,
+      "Class": "resourceExhausted",
+      "Outcome": "notExecuted",
+      "Recovery": "backoff",
+      "GRPC": "ResourceExhausted"
+    },
+    "ErrCodeIDFirstSyncCallDeadlock": {
+      "Code": 4019,
+      "Class": "conflict",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Aborted"
+    },
+    "ErrCodeMainCannotMessage": {
+      "Code": 2012,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeMainRunnableNotFound": {
+      "Code": 2013,
+      "Class": "notFound",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeMainStartRunningPanic": {
+      "Code": 2011,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeMessageArgTypeInvalid": {
+      "Code": 4006,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeMessageDecoderNotFound": {
+      "Code": 4004,
+      "Class": "notFound",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeMessageFromIDInvalid": {
+      "Code": 4010,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeMessageHandlerNotFound": {
+      "Code": 4003,
+      "Class": "notFound",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeMessageReplyTypeInvalid": {
+      "Code": 4005,
+      "Class": "invalidRequest",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeMessageToIDInvalid": {
+      "Code": 4011,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeOperationConflict": {
+      "Code": 6006,
+      "Class": "alreadyExists",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "AlreadyExists"
+    },
+    "ErrCodeOperationContended": {
+      "Code": 6007,
+      "Class": "conflict",
+      "Outcome": "unknown",
+      "Recovery": "backoff",
+      "GRPC": "Aborted"
+    },
+    "ErrCodeOperationNotFound": {
+      "Code": 6005,
+      "Class": "notFound",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeOperationOutcomeUnknown": {
+      "Code": 6009,
+      "Class": "unavailable",
+      "Outcome": "unknown",
+      "Recovery": "queryOperation",
+      "GRPC": "Unknown"
+    },
+    "ErrCodeOperationRunning": {
+      "Code": 6004,
+      "Class": "failedPrecondition",
+      "Outcome": "unknown",
+      "Recovery": "queryOperation",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeOperationUnsupported": {
+      "Code": 1005,
+      "Class": "unsupported",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Unimplemented"
+    },
+    "ErrCodeOwnershipLost": {
+      "Code": 6002,
+      "Class": "conflict",
+      "Outcome": "unknown",
+      "Recovery": "manual",
+      "GRPC": "Aborted"
+    },
+    "ErrCodeOwnershipNotReady": {
+      "Code": 6011,
+      "Class": "unavailable",
+      "Outcome": "notExecuted",
+      "Recovery": "backoff",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeRunnableConfigNotFound": {
+      "Code": 2014,
+      "Class": "notFound",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeRunnableScriptNotFound": {
+      "Code": 2015,
+      "Class": "notFound",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeStaleFence": {
+      "Code": 6003,
+      "Class": "conflict",
+      "Outcome": "notExecuted",
+      "Recovery": "manual",
+      "GRPC": "Aborted"
+    },
+    "ErrCodeStorageConflict": {
+      "Code": 7005,
+      "Class": "conflict",
+      "Outcome": "unknown",
+      "Recovery": "backoff",
+      "GRPC": "Aborted"
+    },
+    "ErrCodeStorageDataCorrupted": {
+      "Code": 7003,
+      "Class": "dataLoss",
+      "Outcome": "unknown",
+      "Recovery": "manual",
+      "GRPC": "DataLoss"
+    },
+    "ErrCodeStorageKeyInvalid": {
+      "Code": 7002,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeStorageSerializationFailed": {
+      "Code": 7004,
+      "Class": "internal",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeStorageUnavailable": {
+      "Code": 7001,
+      "Class": "unavailable",
+      "Outcome": "unknown",
+      "Recovery": "backoff",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeTakeoverRequired": {
+      "Code": 6008,
+      "Class": "failedPrecondition",
+      "Outcome": "notExecuted",
+      "Recovery": "manual",
+      "GRPC": "FailedPrecondition"
+    },
+    "ErrCodeUtilCreateFileFailed": {
+      "Code": 8023,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeUtilDirectoryNotExist": {
+      "Code": 8016,
+      "Class": "notFound",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "NotFound"
+    },
+    "ErrCodeUtilFileChangeOwnerAndModeFailed": {
+      "Code": 8021,
+      "Class": "permissionDenied",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "PermissionDenied"
+    },
+    "ErrCodeUtilFileConfirmOwnerAndModeFailed": {
+      "Code": 8022,
+      "Class": "permissionDenied",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "PermissionDenied"
+    },
+    "ErrCodeUtilFileEnsureDirectoryFailed": {
+      "Code": 8024,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeUtilFileExistCheckFailed": {
+      "Code": 8025,
+      "Class": "unavailable",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeUtilFileGetDirectorySizeFailed": {
+      "Code": 8026,
+      "Class": "unavailable",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeUtilFileMakeDirectoryFailed": {
+      "Code": 8020,
+      "Class": "internal",
+      "Outcome": "unknown",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeUtilFileModePermNotMatch": {
+      "Code": 8019,
+      "Class": "permissionDenied",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "PermissionDenied"
+    },
+    "ErrCodeUtilGetUserGroupIDsFailed": {
+      "Code": 8017,
+      "Class": "internal",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Internal"
+    },
+    "ErrCodeUtilNotSupportedOS": {
+      "Code": 8014,
+      "Class": "unsupported",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Unimplemented"
+    },
+    "ErrCodeUtilOSStatError": {
+      "Code": 8012,
+      "Class": "unavailable",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeUtilPathShouldBeDirectory": {
+      "Code": 8015,
+      "Class": "invalidRequest",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "InvalidArgument"
+    },
+    "ErrCodeUtilReadDirectoryFailed": {
+      "Code": 8013,
+      "Class": "unavailable",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "Unavailable"
+    },
+    "ErrCodeUtilUsersGroupsHaveNotOwnedDirectory": {
+      "Code": 8018,
+      "Class": "permissionDenied",
+      "Outcome": "notExecuted",
+      "Recovery": "none",
+      "GRPC": "PermissionDenied"
+    }
+  },
+  "Deadlines": {
+    "BeforeAdmission": 5007,
+    "AfterAdmission": 5006,
+    "CancelAfterAdmission": 3015
+  },
+  "Callback": {
+    "TimeoutMillis": 100,
+    "Expired": 5006,
+    "Completions": 1
+  },
+  "Takeover": {
+    "OperationID": "transfer",
+    "FenceDelta": 1,
+    "ReplayedIdentity": true,
+    "StaleWrite": 6003
+  },
+  "Greeter": {
+    "Name": "世界",
+    "Reply": "Hello, 世界!"
+  }
+}

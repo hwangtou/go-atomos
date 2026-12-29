@@ -209,7 +209,9 @@ func Test_etcdKeepaliveLost_ReregistersAndRestoresHealthAndWatch(t *testing.T) {
 	}
 
 	e1.Close()
-	waitFor(20*time.Second, func() bool {
+	// The client checks expired keepalives once a second. Allow a sweep
+	// after the full TTL, plus scheduling slack under the race detector.
+	waitFor((etcdKeepaliveTime+2)*time.Second, func() bool {
 		runtime, ok := etcdRuntimeStates.Load(p)
 		return ok && !runtime.(*etcdRuntimeState).registrationHealthy.Load() && !p.EtcdClusterHealthy()
 	}, "lost registration to become unhealthy")
