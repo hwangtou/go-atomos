@@ -53,7 +53,7 @@ type rcInterval struct {
 // is a cgroup-wide delta since the preceding sample, not a causal label.
 type rcSlowCall struct {
 	AtSeconds, TotalMS, BeforeQueueMS, QueueMS, AfterDequeueMS, GCOverlapMS float64
-	ThrottlePeriodsSinceSample                                              int64
+	ThrottlePeriodsSinceSample, StealTicksSinceSample                       int64
 }
 
 func rcThrottle() int64 {
@@ -67,6 +67,29 @@ func rcThrottle() int64 {
 	}
 	return -1
 }
+
+// The aggregate CPU line in Linux /proc/stat records time the hypervisor
+// spent running other guests, in USER_HZ ticks summed across virtual CPUs.
+func rcStealTicks(stat string) int64 {
+	line, _, _ := strings.Cut(stat, "\n")
+	fields := strings.Fields(line)
+	if len(fields) < 9 || fields[0] != "cpu" {
+		return -1
+	}
+	v, err := strconv.ParseInt(fields[8], 10, 64)
+	if err != nil || v < 0 {
+		return -1
+	}
+	return v
+}
+
+func rcCounterDelta(atStart, atEnd int64) int64 {
+	if atStart < 0 || atEnd < atStart {
+		return -1
+	}
+	return atEnd - atStart
+}
+
 func rcOverlap(m *runtime.MemStats, at, now time.Time) float64 {
 	var ns int64
 	for i, end := range m.PauseEnd {
@@ -83,6 +106,10 @@ func rcOverlap(m *runtime.MemStats, at, now time.Time) float64 {
 }
 
 type rcLoadResult struct {
+	AllocatedBytes, Allocations                                       uint64
+	GCCycles                                                          uint32
+	GCPauseMS                                                         float64
+	ThrottlePeriods, StealTicks                                       int64
 	SlowCalls                                                         uint64
 	SlowThresholdMS                                                   float64
 	Slowest                                                           []rcSlowCall
@@ -252,10 +279,13 @@ func rcMeasure(t *testing.T, ee *embeddedEtcd, owner, peer *CosmosProcess, remot
 		threshold = 10 * time.Millisecond
 	}
 	result.SlowThresholdMS = float64(threshold) / 1e6
-	throttled := rcThrottle()
 	before := rcEtcd(t, ee.endpoint)
 	control := func() int64 { return owner.lifecycle.controlReads.Load() + peer.lifecycle.controlReads.Load() }
 	reads := control()
+	var initial, final runtime.MemStats
+	runtime.ReadMemStats(&initial)
+	startThrottle, startSteal := rcThrottle(), rcStealTicks(rcPath("/proc/stat"))
+	throttled, stolen := startThrottle, startSteal
 	start := time.Now()
 	next, windowStart := start, start
 	var window rcHistogram
@@ -263,7 +293,7 @@ func rcMeasure(t *testing.T, ee *embeddedEtcd, owner, peer *CosmosProcess, remot
 	for {
 		if !time.Now().Before(next) {
 			result.sample(t, ee, owner, peer)
-			throttled = rcThrottle()
+			throttled, stolen = rcThrottle(), rcStealTicks(rcPath("/proc/stat"))
 			// Sample at a different cadence than the one-second watch probes.
 			next = next.Add(307 * time.Millisecond)
 		}
@@ -281,13 +311,13 @@ func rcMeasure(t *testing.T, ee *embeddedEtcd, owner, peer *CosmosProcess, remot
 				}
 				var m runtime.MemStats
 				runtime.ReadMemStats(&m)
-				periods := rcThrottle()
-				if periods < 0 || throttled < 0 {
-					periods = -1
-				} else {
-					periods -= throttled
+				slow := rcSlowCall{
+					AtSeconds: now.Sub(start).Seconds(), TotalMS: float64(elapsed) / 1e6,
+					BeforeQueueMS: float64(enter.Sub(at)) / 1e6, QueueMS: float64(leave.Sub(enter)) / 1e6,
+					AfterDequeueMS: float64(now.Sub(leave)) / 1e6, GCOverlapMS: rcOverlap(&m, at, now),
+					ThrottlePeriodsSinceSample: rcCounterDelta(throttled, rcThrottle()),
+					StealTicksSinceSample:      rcCounterDelta(stolen, rcStealTicks(rcPath("/proc/stat"))),
 				}
-				slow := rcSlowCall{now.Sub(start).Seconds(), float64(elapsed) / 1e6, float64(enter.Sub(at)) / 1e6, float64(leave.Sub(enter)) / 1e6, float64(now.Sub(leave)) / 1e6, rcOverlap(&m, at, now), periods}
 				result.Slowest = append(result.Slowest, slow)
 				sort.Slice(result.Slowest, func(i, j int) bool { return result.Slowest[i].TotalMS > result.Slowest[j].TotalMS })
 				if len(result.Slowest) > 8 {
@@ -308,6 +338,13 @@ func rcMeasure(t *testing.T, ee *embeddedEtcd, owner, peer *CosmosProcess, remot
 		}
 	}
 	result.Seconds = time.Since(start).Seconds()
+	runtime.ReadMemStats(&final)
+	result.AllocatedBytes = final.TotalAlloc - initial.TotalAlloc
+	result.Allocations = final.Mallocs - initial.Mallocs
+	result.GCCycles = final.NumGC - initial.NumGC
+	result.GCPauseMS = float64(final.PauseTotalNs-initial.PauseTotalNs) / 1e6
+	result.ThrottlePeriods = rcCounterDelta(startThrottle, rcThrottle())
+	result.StealTicks = rcCounterDelta(startSteal, rcStealTicks(rcPath("/proc/stat")))
 	result.ControlReads = control() - reads
 	after := rcEtcd(t, ee.endpoint)
 	result.EtcdKVRequests = after.kv - before.kv
@@ -392,5 +429,24 @@ func TestRC2GCOverlap(t *testing.T) {
 	m.PauseNs[1] = 4e6
 	if got := rcOverlap(&m, time.Unix(0, 3e6), time.Unix(0, 8e6)); got != 3 {
 		t.Fatal(got)
+	}
+}
+
+func TestRC2CPUAccounting(t *testing.T) {
+	for stat, want := range map[string]int64{
+		"cpu  100 0 2 3 4 5 6 78 90 0\ncpu0 0 0 0 0 0 0 0 2": 78,
+		"cpu 0 0 0 0 0 0 0 0":                                0,
+		"":                                                   -1,
+		"cpu 1 2":                                            -1,
+		"cpu0 1 2 3 4 5 6 7 8":                               -1,
+		"cpu 1 2 3 4 5 6 7 bad":                              -1,
+		"cpu 1 2 3 4 5 6 7 -3":                               -1,
+	} {
+		if got := rcStealTicks(stat); got != want {
+			t.Errorf("steal for %q = %d, want %d", stat, got, want)
+		}
+	}
+	if rcCounterDelta(-1, 8) != -1 || rcCounterDelta(5, 4) != -1 || rcCounterDelta(3, 8) != 5 {
+		t.Fatal("missing, reset or increasing CPU counter")
 	}
 }

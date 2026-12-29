@@ -21,7 +21,11 @@ This procedure uses disposable Linux processes, private guests and synthetic led
 
 ### Interpreting pauses
 
-The single-outstanding-call workload records the time from call start to mailbox admission, queue residence, and dequeue through reply for the same request. The last interval includes handler, scheduling and response costs. For the retained outliers, the report intersects the call window with stop-the-world pauses recorded by Go. It also counts CPU throttle periods since the last 307 ms sample where Linux exposes that counter. A value of -1 means unavailable. A throttle event in that window alone cannot establish causality.
+The single-outstanding-call workload records the time from call start to mailbox admission, queue residence, and dequeue through reply for the same request. The last interval includes handler, scheduling and response costs. For the retained outliers, the report intersects the call window with stop-the-world pauses recorded by Go.
+
+Compare runs with the same workload, duration, Go version and CPU limits. Divide `SlowCalls` by `Calls` and multiply by one million to compare slow-call rates at different throughputs. Divide `AllocatedBytes` and `Allocations` by `Calls` to estimate allocation pressure. These totals, `GCCycles` and `GCPauseMS` cover the entire process, including the sampler and embedded etcd.
+
+On Linux, `ThrottlePeriods` counts CPU quota throttling in the cgroup. `StealTicks` reports hypervisor steal time summed across the guest’s virtual CPUs in clock ticks. Run `getconf CLK_TCK` to obtain ticks per second. Each retained call also reports changes in both counters since the preceding sample, normally up to 307 ms earlier. A value of -1 means a counter was missing or reset. Both counters include work outside the measured call. Use a trace to investigate scheduling delays before attributing a particular spike to CPU contention.
 
 Investigate runs with high maxima alongside per-window p99. Repeat on idle hardware and under the expected CPU quota. For a short diagnostic trace use `go test -short -tags 'integration release performance' -run '^TestReleaseLoad$' -trace /path/to/trace.out .` and inspect with `go tool trace`. Keep traces private. Race instrumentation and traces affect service times. Use the independent full-duration run for the agreed single-caller thresholds.
 
