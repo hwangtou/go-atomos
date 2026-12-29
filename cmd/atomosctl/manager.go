@@ -90,8 +90,8 @@ func (f *fleet) request(ctx context.Context, i int, method, path, tag string, da
 		req.Header.Set("If-Match", tag)
 	}
 	if method == "PUT" {
-		if f.editor == "" {
-			return 403, []byte("ATOMOS_EDITOR_TOKEN is required")
+		if f.editor == "" || f.editor == f.token || f.editor == f.admin {
+			return 403, []byte("a separate ATOMOS_EDITOR_TOKEN is required")
 		}
 		req.Header.Set("X-Atomos-Editor", f.editor)
 		req.Header.Set("If-Match", tag)

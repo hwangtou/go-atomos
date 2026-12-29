@@ -141,15 +141,31 @@ func listenerIsLoopback(ln net.Listener) bool {
 	return ok && addr.IP.IsLoopback()
 }
 
+// A proxy may preserve repeated fields. Reject ambiguous write credentials
+// and preconditions before any endpoint can select just the first value.
+func validManagementHeaders(r *http.Request) bool {
+	for _, key := range []string{"X-Atomos-Admin", "X-Atomos-Editor", "If-Match"} {
+		if len(r.Header.Values(key)) > 1 {
+			return false
+		}
+	}
+	return len(r.Header.Values("X-Atomos-Admin")) == 0 || len(r.Header.Values("X-Atomos-Editor")) == 0
+}
+
 func (ds *debugServer) authenticate(next http.Handler) http.Handler {
 	if !ds.authRequired {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		authorization := r.Header.Values("Authorization")
 		if len(authorization) == 1 && strings.HasPrefix(authorization[0], "Bearer ") {
 			providedHash := sha256.Sum256([]byte(strings.TrimPrefix(authorization[0], "Bearer ")))
 			if subtle.ConstantTimeCompare(providedHash[:], ds.tokenHash[:]) == 1 {
+				if !validManagementHeaders(r) {
+					http.Error(w, "ambiguous management headers", http.StatusBadRequest)
+					return
+				}
 				next.ServeHTTP(w, r)
 				return
 			}

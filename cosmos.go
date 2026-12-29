@@ -137,9 +137,13 @@ func (r *CosmosRunnable) Check() error {
 	if err := r.config.Check(); err != nil {
 		return asError(err).AddStack(nil)
 	}
-	// A shared secret would silently collapse the two management roles.
+	// Reject shared credentials before accepting any management traffic.
+	viewer := sha256.Sum256([]byte(debugServerToken(r.config.Customize)))
+	if r.editors[viewer] != "" {
+		return NewError(ErrCodeCosmosConfigInvalid, "viewer and editor secrets must differ")
+	}
 	for hash := range r.admins {
-		if hash == sha256.Sum256([]byte(debugServerToken(r.config.Customize))) || r.editors[hash] != "" {
+		if hash == viewer || r.editors[hash] != "" {
 			return NewError(ErrCodeCosmosConfigInvalid, "cluster administrator, viewer and editor secrets must differ")
 		}
 	}

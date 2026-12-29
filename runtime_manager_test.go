@@ -40,6 +40,18 @@ func TestRuntimeManager(t *testing.T) {
 	impl.ElementHandlers = map[string]MessageHandler{}
 	impl.AtomHandlers = map[string]MessageHandler{}
 	r := (&CosmosRunnable{}).SetConfig(&Config{Cosmos: "demo", Node: "edge", EnableElements: []string{debugElemName}, Customize: map[string][]byte{configKeyDebugServer: []byte("127.0.0.1:0"), configKeyDebugServerToken: []byte("reader")}}).SetMainScript(&debugMainScript{}).SetRuntimeEditor("ops", secret).AddElementImplementationWithSpawn(impl)
+	const shared = "same-key-cannot-grant-both-roles"
+	for _, admin := range []bool{false, true} {
+		cfg := &Config{Cosmos: "demo", Node: "edge", Customize: map[string][]byte{configKeyDebugServerToken: []byte(shared)}}
+		conflict := (&CosmosRunnable{}).SetConfig(cfg).SetMainScript(&debugMainScript{}).SetRuntimeEditor("edit", shared)
+		if admin {
+			cfg.Customize[configKeyDebugServerToken] = []byte("viewer")
+			conflict.SetClusterAdministrator("admin", shared)
+		}
+		if err := conflict.Check(); err == nil || !strings.Contains(err.Error(), "secrets must differ") {
+			t.Fatalf("shared credential accepted: %v", err)
+		}
+	}
 	if e := p.Start(r); e != nil {
 		t.Fatal(e)
 	}
@@ -97,6 +109,23 @@ func TestRuntimeManager(t *testing.T) {
 	rev := v.Revision
 	const body = `{"name":"updated"}`
 	call("PUT", path, "reader", "reader", rev, body, 403)
+	call("PUT", path, "reader", shared, rev, body, 403)
+	for _, header := range []string{"X-Atomos-Editor", "X-Atomos-Admin", "If-Match"} {
+		req, _ := http.NewRequest("PUT", addr+path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer reader")
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("If-Match", fmt.Sprintf("%q", rev))
+		req.Header.Set("X-Atomos-Editor", secret)
+		req.Header.Add(header, "second")
+		rsp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rsp.Body.Close()
+		if rsp.StatusCode != http.StatusBadRequest || rsp.Header.Get("Cache-Control") != "no-store" {
+			t.Fatalf("%s: %v", header, rsp.Status)
+		}
+	}
 	call("PUT", path, "reader", secret, "", body, 428)
 	call("PUT", path, "reader", secret, rev, "{", 400)
 	call("PUT", path, "reader", secret, rev, `{"other":42}`, 422)

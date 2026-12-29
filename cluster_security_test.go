@@ -33,6 +33,9 @@ type securityTestCertificate struct {
 }
 
 func newSecurityTestCA(t *testing.T) *securityTestCertificate {
+	return testCAFor(t, time.Hour)
+}
+func testCAFor(t *testing.T, valid time.Duration) *securityTestCertificate {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -42,7 +45,7 @@ func newSecurityTestCA(t *testing.T) *securityTestCertificate {
 		SerialNumber:          big.NewInt(1),
 		Subject:               pkix.Name{CommonName: "atomos-security-test-ca"},
 		NotBefore:             time.Now().Add(-time.Hour),
-		NotAfter:              time.Now().Add(time.Hour),
+		NotAfter:              time.Now().Add(valid),
 		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
 		BasicConstraintsValid: true,
 		IsCA:                  true,
@@ -59,6 +62,9 @@ func newSecurityTestCA(t *testing.T) *securityTestCertificate {
 }
 
 func newSecurityTestLeaf(t *testing.T, ca *securityTestCertificate, cosmos, node string, server bool) *securityTestCertificate {
+	return testLeafFor(t, ca, cosmos, node, server, net.ParseIP("127.0.0.1"))
+}
+func testLeafFor(t *testing.T, ca *securityTestCertificate, cosmos, node string, server bool, ip net.IP) *securityTestCertificate {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -68,12 +74,12 @@ func newSecurityTestLeaf(t *testing.T, ca *securityTestCertificate, cosmos, node
 		SerialNumber: big.NewInt(time.Now().UnixNano()),
 		Subject:      pkix.Name{CommonName: node},
 		NotBefore:    time.Now().Add(-time.Hour),
-		NotAfter:     time.Now().Add(time.Hour),
+		NotAfter:     ca.cert.NotAfter,
 		KeyUsage:     x509.KeyUsageDigitalSignature,
 	}
 	if server {
 		template.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
-		template.IPAddresses = []net.IP{net.ParseIP("127.0.0.1")}
+		template.IPAddresses = []net.IP{ip}
 	} else {
 		template.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
 		identity, err := url.Parse(atomosCertificateIdentity(cosmos, node))
