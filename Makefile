@@ -76,3 +76,17 @@ test-workers:
 
 test-performance:
 	go test -tags 'integration performance' . -count=1 -timeout 120s -run '^TestBetaPerformance$$' -v
+
+.PHONY: test-install test-transitions test-load rc-check
+
+test-install:
+	sh scripts/test-install.sh
+
+test-transitions:
+	sh scripts/test-transitions.sh
+
+test-load:
+	go test -tags 'integration release performance' . -run '^TestReleaseLoad$$' -count=1 -timeout 8m -v
+
+rc-check:
+	sh scripts/check-release.sh

@@ -22,4 +22,4 @@ cp testdata/release/legacy_test.go "$tmp/$legacy/"
 (cd "$tmp/$beta" && go test -mod=readonly -tags 'integration release' -c -o "$tmp/beta" .)
 go build -mod=readonly -o "$tmp/atomosctl" ./cmd/atomosctl
 echo "Beta $beta, legacy $legacy, candidate $(git rev-parse HEAD)"
-ATOMOS_REHEARSAL="$tmp" go test -count=1 -tags 'integration release' -timeout 180s -v . -run '^TestRelease(Rolling|Cutover)$'
+ATOMOS_REHEARSAL="$tmp" go test -race -count=1 -tags 'integration release' -timeout 180s -v . -run '^TestRelease(Rolling|Cutover)$'

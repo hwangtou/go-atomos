@@ -155,6 +155,9 @@ type mailboxAbortHandler interface {
 //  4. Mailbox has a condition variable to signal the goroutine when new mail arrives.
 //  5. Mailbox has a handler to process mails.
 type mailBox struct {
+	// Optional residence-time probe for the release workload. Called under
+	// mutex at admission and dispatch. No timestamps in normal operation.
+	observeQueue func(m *mail, admitted bool)
 	userQueued   int
 	exitReserved *mail
 	name         string
@@ -252,6 +255,9 @@ func (mb *mailBox) waitPop() *mail {
 	for mb.num == 0 {
 		mb.cond.Wait()
 	}
+	if mb.observeQueue != nil {
+		mb.observeQueue(mb.head, false)
+	}
 	mb.num -= 1
 	mb.uncharge(mb.head)
 	if mb.head == mb.tail {
@@ -295,6 +301,9 @@ func (mb *mailBox) pushHead(m *mail) bool {
 		mb.mutex.Unlock()
 		return false
 	}
+	if mb.observeQueue != nil {
+		mb.observeQueue(m, true)
+	}
 	mb.num += 1
 	if mb.head == nil {
 		mb.head = m
@@ -317,6 +326,9 @@ func (mb *mailBox) pushTail(m *mail) bool {
 	if !mb.running || !mb.admit(m) {
 		mb.mutex.Unlock()
 		return false
+	}
+	if mb.observeQueue != nil {
+		mb.observeQueue(m, true)
 	}
 	mb.num += 1
 	if mb.head == nil {
