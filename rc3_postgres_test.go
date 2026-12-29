@@ -102,6 +102,9 @@ func TestRC3Postgres(t *testing.T) {
 		}
 		return next
 	})
+	t.Run("older_backup", func(t *testing.T) {
+		testPostgresRollback(t, pgLedger{root, "restored"}, backup, dir)
+	})
 	// Race two updates against the same prior balance on the original copy.
 	// Its actor has shut down. Use the two largest uint64 values to check unsigned token handling.
 	db.must(t, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-c", "UPDATE public.ledger SET generation=18446744073709551614, incarnation=18446744073709551615 WHERE id=1")
@@ -120,4 +123,79 @@ func TestRC3Postgres(t *testing.T) {
 	if !(a == nil && errors.Is(b, errLedgerRefused) || b == nil && errors.Is(a, errLedgerRefused)) {
 		t.Fatalf("expected one committed update, one refusal: %v %v", a, b)
 	}
+}
+
+// Test a restore whose backup predates an acknowledged write. The separate
+// restored database models an application journal outside this rollback.
+func testPostgresRollback(t *testing.T, journal pgLedger, backup, dir string) {
+	scalar := func(db pgLedger, sql string) string {
+		t.Helper()
+		cmd := db.command(t.Context(), "psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-c", sql)
+		b, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("query: %v %s", err, b)
+		}
+		return strings.TrimSpace(string(b))
+	}
+	state := func(db pgLedger, want string) ledgerWriter {
+		t.Helper()
+		row := scalar(db, "SELECT generation, incarnation, balance FROM public.ledger WHERE id=1")
+		var w ledgerWriter
+		var balance string
+		if n, err := fmt.Sscanf(row, "%d|%d|%s", &w.generation, &w.incarnation, &balance); n != 3 || err != nil || balance != want {
+			t.Fatalf("unexpected restored ledger %q (want %s): %v", row, want, err)
+		}
+		return w
+	}
+	latest := state(journal, "43")
+	target := pgLedger{journal.socket, "older_backup"}
+	journal.must(t, "createdb", target.database)
+	// Close ingress before loading the old grant and the now-obsolete token.
+	scalar(journal, "REVOKE CONNECT ON DATABASE older_backup FROM PUBLIC")
+	target.must(t, "pg_restore", "--exit-on-error", "--single-transaction", "-d", target.database, backup)
+	stale := state(target, "42")
+	if stale.generation >= latest.generation || latest.generation == ^uint64(0) {
+		t.Fatal("expected an older snapshot and a usable high-water mark")
+	}
+	if scalar(target, "SELECT has_database_privilege('actor_writer',current_database(),'CONNECT')") != "f" {
+		t.Fatal("writer could enter an unreconciled database")
+	}
+	// Verify rollback of a failed conversion does not partially mutate the row.
+	scalar(target, "BEGIN; ALTER TABLE public.ledger ADD COLUMN schema_version int NOT NULL DEFAULT 2; UPDATE public.ledger SET balance=0; ROLLBACK")
+	if state(target, "42") != stale {
+		t.Fatal("rolled back migration changed writer")
+	}
+	// Reconcile the acknowledged +1 exactly once under a new storage token.
+	// The coordinator in this fixture has already shut down. No old actor
+	// or production service is contacted.
+	next := ledgerWriter{latest.generation + 1, latest.incarnation}
+	apply := func(generation uint64) string {
+		return scalar(target, fmt.Sprintf(
+			"UPDATE public.ledger SET generation=%d, incarnation=%d, balance=43 WHERE id=1 AND balance=42 AND generation=%d AND incarnation=%d AND %d > %d RETURNING balance",
+			generation, next.incarnation, stale.generation, stale.incarnation, generation, latest.generation))
+	}
+	scalar(target, "ALTER TABLE public.ledger ADD COLUMN schema_version int NOT NULL DEFAULT 2 CHECK (schema_version = 2)")
+	if apply(latest.generation) != "" || apply(next.generation) != "43" || apply(next.generation) != "" {
+		t.Fatal("reconciliation accepted a reused generation or duplicate effect")
+	}
+	// Stop only this private fixture and force recovery from its WAL.
+	target.must(t, "pg_ctl", "-D", dir, "-l", filepath.Join(target.socket, "server.log"), "-m", "immediate", "-w", "restart")
+	if state(target, "43") != next || scalar(target, "SELECT count(*) FROM public.ledger WHERE schema_version=2") != "1" {
+		t.Fatal("WAL recovery lost the acknowledged row")
+	}
+	if scalar(target, "SELECT has_table_privilege('actor_writer','public.ledger','INSERT,UPDATE,DELETE,TRUNCATE') OR has_schema_privilege('actor_writer','public','CREATE')") != "f" {
+		t.Fatal("actor has direct write or DDL privileges")
+	}
+	scalar(target, "GRANT CONNECT ON DATABASE older_backup TO actor_writer")
+	stale.assert(t, target, "increment", "43", "refused")
+	latest.assert(t, target, "increment", "43", "refused")
+	next.assert(t, target, "increment", "43", "44")
+	next.assert(t, target, "increment", "43", "refused")
+	// Roll back only the schema, never the acknowledged data or fencing token.
+	scalar(target, "ALTER TABLE public.ledger DROP COLUMN schema_version")
+	if state(target, "44") != next {
+		t.Fatal("schema rollback lost a write or fence")
+	}
+	latest.assert(t, target, "increment", "44", "refused")
+	t.Logf("older backup reconciled 42 to 43, generation %d > %d, WAL and schema rollback preserved 44", next.generation, latest.generation)
 }

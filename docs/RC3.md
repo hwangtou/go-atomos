@@ -50,7 +50,9 @@ make test-resilience
 
 The PostgreSQL fixture creates a clean cluster under a private temporary directory with no TCP listener. Local trust is for this isolated socket only. Tests exercise a real shard handoff, restore etcd and a PostgreSQL custom-format dump, re-establish a higher generation, reject both obsolete writers and check the new balance. The actor role can invoke a constrained conditional increment. It cannot change writer identity directly. A separate test races two database sessions with identical preconditions using full-width unsigned tokens.
 
-The exercise assumes quiescent backups. Before rollout, verify the actual database roles, stale-write rejection, idempotency, checkpoint reconciliation, restore retention and generation high-water mark in the target environment. Never revert the generation along with an older backup. See [storage boundaries](RC2.md#restore-and-storage-boundaries). PostgreSQL and etcd have independent commit boundaries.
+The older-backup subtest restores a second copy with ingress closed. It compares the restored balance and generation with a later acknowledged state in a separate fixture database. It rejects a reused token, reconciles one known increment under a higher generation, forces PostgreSQL recovery from its write-ahead log and checks a reversible schema change. After reopening the database to the application role it rejects prior writers and duplicate increments. The two databases share one temporary server. Production needs a durable journal and generation record outside the failed storage domain.
+
+The initial snapshot assumes quiescent backups. Before rollout, verify the actual database roles, stale-write rejection, idempotency, checkpoint reconciliation, restore retention and generation high-water mark in the target environment. Never revert the generation along with an older backup. See [storage boundaries](RC2.md#restore-and-storage-boundaries). PostgreSQL and etcd have independent commit boundaries.
 
 ## Concurrency and security
 
